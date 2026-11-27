@@ -1,0 +1,9 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'app.tasmee'
+  compileSdk 34
+  defaultConfig { applicationId 'app.tasmee'; minSdk 26; targetSdk 34; versionCode 1; versionName '1.0' }
+  packaging { jniLibs { useLegacyPackaging false } }
+  buildTypes { release { minifyEnabled false } }
+  lint { abortOnError false; checkReleaseBuilds false }
+}
