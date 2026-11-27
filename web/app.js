@@ -139,6 +139,7 @@ function drawRecord(state) {
   app.innerHTML = `<div class="top"><button class="back" id="back">→ رجوع</button><div class="brand" style="font-size:18px">${sn}</div><span></span></div>
   <div class="card"><div class="ayahs" id="ay">${ayahHTML(S.live && S.live.marks, S.live && S.live.pos)}</div><div style="display:flex;justify-content:center;gap:18px;margin-top:6px">${S.hide ? '<button class="back" id="peek">👁 إظهار / إخفاء</button>' : ''}<button class="back" id="listen">🔊 استمع للشيخ</button></div></div>
   <canvas class="wave" id="wave" width="480" height="56"></canvas>
+  <div class="feed" id="feed"></div>
   <div class="mic-wrap"><button class="mic ${state == 'rec' ? 'rec' : ''}" id="mic"><svg viewBox="0 0 24 24">${state == 'rec' ? '<rect x="6" y="6" width="12" height="12" rx="2"/>' : '<path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-3.1A7 7 0 0019 11h-2z"/>'}</svg></button><div class="cap" id="cap">${state == 'rec' ? 'بسمّع… اضغط للإنهاء' : 'اضغط على المايك وابدأ القراءة'}</div></div><div class="cap" id="model"></div>`;
   $('#back').onclick = () => { stopStream(); stopAudio(); home(); };
   $('#listen').onclick = () => (S.audio ? stopAudio() : playAyahs());
@@ -151,6 +152,8 @@ function resetLive() {
   const flat = S.ayahs.flatMap((a, ai) => a.w.map((w, wi) => ({ ai, wi, t: w.t })));
   S.live = { flat, marks: S.ayahs.map(a => a.w.map(() => null)), pos: 0, heard: [], queue: Promise.resolve(), pending: 0 };
 }
+function feedAdd(kind, html) { const L = S.live; if (!L) return; (L.feed = L.feed || []).push({ kind, html }); paintFeed(); if (kind === 'bad') { try { navigator.vibrate && navigator.vibrate(60); } catch {} } }
+function paintFeed() { const el = $('#feed'); if (!el || !S.live) return; const f = (S.live.feed || []).slice(-4); el.innerHTML = f.map(x => `<div class="fi ${x.kind}">${x.html}</div>`).join(''); }
 function paintLive() { const el = $('#ay'); if (el) el.innerHTML = ayahHTML(S.live.marks, S.live.pos); const c = el && el.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 function pushSegment(pcm) {
   const L = S.live; L.pending++; paintStatus();
@@ -163,10 +166,11 @@ function pushSegment(pcm) {
       const win = L.flat.slice(L.pos, L.pos + Math.max(12, heard.split(/\s+/).length * 2 + 6));
       const { marks, consumed } = alignLive(win.map(f => f.t), heard.split(/\s+/));
       marks.forEach((m, k) => { const f = win[k]; L.marks[f.ai][f.wi] = m; });
+      marks.forEach((m, k) => { const f = win[k]; if (m.st === 'wrong') feedAdd('bad', `✖ غلط في «${S.ayahs[f.ai].w[f.wi].t}»${m.heard ? ` — سمعتك «${m.heard}»` : ''}`); else if (m.st === 'missing') feedAdd('warn', `⚠️ فاتتك «${S.ayahs[f.ai].w[f.wi].t}»`); });
       if (pcmTj && consumed) {
         const words = win.slice(0, consumed).map((f, k) => ({ id: f.ai + ':' + f.wi, k: S.curSurah + ':' + S.ayahs[f.ai].n, w: f.wi, n: S.ayahs[f.ai].w.length }));
         L.tjPend = (L.tjPend || 0) + 1;
-        L.tjQueue = (L.tjQueue || Promise.resolve()).then(() => S.tjAsr(pcmTj, words)).then(r => { console.log('[tj]', r.per, JSON.stringify(r.dbg), JSON.stringify(r.notes)); Object.entries(r.notes || {}).forEach(([id, n]) => { const [ai, wi] = id.split(':').map(Number); const m = L.marks[ai][wi]; if (m) m.tj = n; }); if (r.skipped) L.tjSkipped = (L.tjSkipped || 0) + 1; }).catch(e => console.error(e)).finally(() => { L.tjPend--; paintLive(); });
+        L.tjQueue = (L.tjQueue || Promise.resolve()).then(() => S.tjAsr(pcmTj, words)).then(r => { console.log('[tj]', r.per, JSON.stringify(r.dbg), JSON.stringify(r.notes)); Object.entries(r.notes || {}).forEach(([id, n]) => { const [ai, wi] = id.split(':').map(Number); const m = L.marks[ai][wi]; if (m) { m.tj = n; n.forEach(x => feedAdd('tj', `🎧 «${S.ayahs[ai].w[wi].t}»: ${x.text}`)); } }); if (r.skipped) L.tjSkipped = (L.tjSkipped || 0) + 1; }).catch(e => console.error(e)).finally(() => { L.tjPend--; paintLive(); });
       }
       L.pos += consumed;
     } catch (e) { console.error(e); } finally { L.pending--; paintLive(); paintStatus(); }
@@ -189,7 +193,7 @@ async function startRec() {
     const thr = Math.max(0.012, noise * 3);
     if (r > thr) { started = true; speechLen += x.length; silLen = 0; seg.push(x); segLen += x.length; }
     else { noise = noise * 0.95 + r * 0.05; if (started) { silLen += x.length; seg.push(x); segLen += x.length; } }
-    if (started && ((silLen >= rate * 0.55 && speechLen > 0) || segLen >= rate * 14)) { flush(); if (!(segLen)) started = false; }
+    if (started && ((silLen >= rate * 0.4 && speechLen > 0) || segLen >= rate * 14)) { flush(); if (!(segLen)) started = false; }
   };
   let mr = null; try { mr = new MediaRecorder(stream); S.chunks = []; mr.ondataavailable = e => e.data.size && S.chunks.push(e.data); mr.start(); } catch {}
   stopAudio(); S.rec = { stream, ac, sp, flush, mr, state: 'recording' }; S.t0 = Date.now(); drawRecord('rec');

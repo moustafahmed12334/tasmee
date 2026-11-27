@@ -54,3 +54,5 @@ select,input[type=number]{width:100%;background:var(--bg2);color:var(--txt);bord
 .nav button span{font-size:20px}.nav button.on{color:var(--gold2)}
 body.kids{font-size:18px}body.kids .ayahs{font-size:40px}body.kids .btn{font-size:20px;padding:18px;border-radius:22px}body.kids .mic{width:140px;height:140px}body.kids .card{border-radius:26px}
 .w.tjn{text-decoration:underline wavy #5cc8ff;text-underline-offset:10px}
+
+.feed{min-height:8px;margin:6px 0}.fi{padding:7px 12px;margin:4px 0;border-radius:12px;font-size:15px;animation:fi .25s}.fi.bad{background:rgba(255,107,94,.15);color:var(--bad)}.fi.warn{background:rgba(240,179,74,.15);color:var(--warn)}.fi.tj{background:rgba(92,200,255,.12);color:#5cc8ff}@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
