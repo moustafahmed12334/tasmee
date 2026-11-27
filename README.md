@@ -7,7 +7,7 @@ Free, ad-free Quran recitation checker that runs entirely on the phone (no serve
 - Quran text: api.alquran.cloud. Sheikh audio: everyayah.com.
 
 ## Install (Android)
-Download `tasmee.apk` from the latest Release, open it, and allow install from your browser when asked. About 200 MB because the models are bundled; works offline for recording once a surah's text is cached.
+Download `tasmee.apk` from the latest Release, open it, and allow install from your browser when asked. About 0.5 MB. On first launch the app downloads the AI model files (about 250 MB, from the `models-v1` release) once, then works offline for recording once a surah's text is cached.
 
 ## Layout
 - `web/` the app (static, no build step; models are bundled only in the APK build).

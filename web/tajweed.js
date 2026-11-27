@@ -1,11 +1,12 @@
 // Tajweed-from-voice worker: wav2vec2 (distilled from quran-muaalem, QML 1.0 license) via onnxruntime-web.
-import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.min.mjs';
-ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+import * as ort from './libs/ort.min.mjs';
+ort.env.wasm.wasmPaths = new URL('libs/', self.location.href).href;
 ort.env.wasm.numThreads = 1;
 let sess = null, REF = null, ID2TOK = null;
 const MADD = new Set(['ا', 'ۦ', 'ۥ', '۪', 'ٲ']);
 
 async function fetchCached(url, onp) {
+  if (self.location.hostname === 'appassets.local') { const r0 = await fetch(url); if (!r0.ok) throw new Error('missing ' + url); const b0 = await r0.arrayBuffer(); onp && onp(1, 1); return b0; }
   const cache = await caches.open('tasmee-models-v1'); let r = await cache.match(url);
   if (!r) {
     const net = await fetch(url); if (!net.ok) throw new Error('تعذر تحميل ' + url);
