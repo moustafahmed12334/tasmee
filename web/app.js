@@ -65,7 +65,7 @@ async function ensureTajweed() {
     const w = new Worker('tajweed.js', { type: 'module' }); const pend = new Map(); let nid = 1;
     w.onmessage = (e) => { const m = e.data;
       if (m.type === 'progress') { S.tj.pct = m.pct; paintModel(); }
-      else if (m.type === 'ready') { S.tjAsr = (pcm, words) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'run', id, pcm, words }, [pcm.buffer]); }); S.tjStream = (pcm, words, final, ctx) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'stream', id, pcm, words, final, ctx }, [pcm.buffer]); }); S.tj = { state: 'ready', pct: 100 }; paintModel(); resolve(S.tjAsr); }
+      else if (m.type === 'ready') { S.tjAsr = (pcm, words) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'run', id, pcm, words }, [pcm.buffer]); }); S.tjResync = (pcm, words, cur) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'resync', id, pcm, words, cur }, [pcm.buffer]); }); S.tjStream = (pcm, words, final, ctx) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'stream', id, pcm, words, final, ctx }, [pcm.buffer]); }); S.tj = { state: 'ready', pct: 100 }; paintModel(); resolve(S.tjAsr); }
       else if (m.type === 'result') { pend.get(m.id)?.[0](m); pend.delete(m.id); }
       else if (m.type === 'error') { if (m.id && pend.has(m.id)) { pend.get(m.id)[1](new Error(m.message)); pend.delete(m.id); } else { S.tj = { state: 'error', pct: 0, msg: m.message }; paintModel(); reject(new Error(m.message)); } } };
     w.onerror = (e) => { S.tj = { state: 'error', pct: 0, msg: e.message || 'worker error' }; paintModel(); reject(new Error(e.message)); };
@@ -164,8 +164,20 @@ function pushSegment(pcm) {
       const asr = await ensureModel();
       const out = await asr(pcm);
       const heard = (out.text || '').trim(); console.log('[seg]', heard); if (heard) L.heard.push(heard);
-      const win = L.flat.slice(L.pos, L.pos + Math.max(12, heard.split(/\s+/).length * 2 + 6));
-      const { marks, consumed } = alignLive(win.map(f => f.t), heard.split(/\s+/));
+      const win0 = L.flat.slice(L.pos, L.pos + Math.max(12, heard.split(/\s+/).length * 2 + 6));
+      const hw = heard.split(/\s+/).filter(Boolean); let al = alignLive(win0.map(f => f.t), hw); let base = L.pos;
+      const goodN = (mk) => mk.filter(m => m.st === 'ok' || m.st === 'close').length;
+      if (hw.length >= 3 && goodN(al.marks) < 0.4 * hw.length) {
+        let bs = -1, bg = 0, bal = null;
+        for (let s = 0; s < L.flat.length; s++) { if (Math.abs(s - L.pos) <= 3) continue; const w2 = L.flat.slice(s, s + hw.length + 4); const x = alignLive(w2.map(f => f.t), hw); const g = goodN(x.marks); if (g > bg) { bg = g; bs = s; bal = x; } }
+        if (bs >= 0 && bg >= Math.max(3, 0.7 * hw.length) && bg > goodN(al.marks) + 2) {
+          if (bs > L.pos) { let c = 0; for (let k = L.pos; k < bs; k++) { const f = L.flat[k]; if (!L.marks[f.ai][f.wi]) { L.marks[f.ai][f.wi] = { st: 'missing' }; c++; } } if (c) feedAdd('warn', `⚠️ فاتتك ${A2(c)} كلمة، كملت معاك من «${L.flat[bs].t}»`); }
+          else feedAdd('tj', `↩️ رجعت لـ «${L.flat[bs].t}»، كمّلت معاك من هنا`);
+          L.pos = bs; base = bs; al = bal;
+        }
+      }
+      const { marks, consumed } = al;
+      const win = L.flat.slice(base, base + Math.max(12, hw.length * 2 + 6));
       marks.forEach((m, k) => { const f = win[k]; L.marks[f.ai][f.wi] = m; });
       marks.forEach((m, k) => { const f = win[k]; if (m.st === 'wrong') feedAdd('bad', `✖ غلط في «${S.ayahs[f.ai].w[f.wi].t}»${m.heard ? ` — سمعتك «${m.heard}»` : ''}`); else if (m.st === 'missing') feedAdd('warn', `⚠️ فاتتك «${S.ayahs[f.ai].w[f.wi].t}»`); });
       if (pcmTj && consumed) {
@@ -198,25 +210,46 @@ async function startRec() {
     const job = (final) => { const L = S.live; L.pending++; paintStatus(); L.queue = L.queue.then(async () => {
       try {
         if (!WB.len || WB.speech < rate * 0.3) return;
-        const all = concat(); const MAXW = rate * 3.5; const win = all.length > MAXW ? all.slice(all.length - MAXW) : all.slice();
-        const ctx = L.pos > 0 ? 1 : 0; const words = L.flat.slice(L.pos - ctx, L.pos + 12).map(f => ({ id: f.ai + ':' + f.wi, k: S.curSurah + ':' + S.ayahs[f.ai].n, w: f.wi, n: S.ayahs[f.ai].w.length }));
+        const all = concat(); const MAXW = rate * (L.big ? 8 : 5); L.big = false; const ff = L.forceFinal; L.forceFinal = false; L.big = false; const win = all.length > MAXW ? all.slice(all.length - MAXW) : all.slice();
+        const ctx = L.pos > 0 && !L.noctx ? 1 : 0; const words = L.flat.slice(L.pos - ctx, L.pos + 26).map(f => ({ id: f.ai + ':' + f.wi, k: S.curSurah + ':' + S.ayahs[f.ai].n, w: f.wi, n: S.ayahs[f.ai].w.length }));
         if (!words.length) return;
-        const t0 = performance.now(); const wl = win.length; const r = await S.tjStream(win, words, final || WB.sil >= rate * 0.4, ctx);
+        const t0 = performance.now(); const wl = win.length; const win2 = win.slice(); const r = await S.tjStream(win, words, final || ff || WB.sil >= rate * 0.4, ctx);
         console.log('[wm]', Math.round(performance.now() - t0) + 'ms', 'win', (wl / rate).toFixed(1) + 's', 'commit', r.committed, JSON.stringify(r.dbg));
         r.res.forEach((x) => { const [ai, wi] = x.id.split(':').map(Number); const st = x.err <= 0.34 ? 'ok' : x.err >= 0.8 ? 'missing' : 'wrong'; const m = { st }; L.marks[ai][wi] = m; const tx = S.ayahs[ai].w[wi].t;
           if (st === 'wrong') feedAdd('bad', `✖ غلط في «${tx}»`); else if (st === 'missing') feedAdd('warn', `⚠️ فاتتك «${tx}»`);
           const n = (r.notes || {})[x.id]; if (n && n.length) { m.tj = n; n.forEach(q => feedAdd('tj', `🎧 «${tx}»: ${q.text}`)); } });
+        if (r.committed) { L.stuck = 0; L.noctx = false; } else if ((r.nh || 0) >= 10 || wl >= rate * 2.5) L.stuck = (L.stuck || 0) + 1;
+        const tail = r.res.slice(-3); const bad3 = tail.length >= 2 && tail.filter(x => x.err > 0.5).length >= 2;
+        if (!final && (L.stuck >= 2 || bad3)) {
+          const allw = L.flat.map(f => ({ id: f.ai + ':' + f.wi, k: S.curSurah + ':' + S.ayahs[f.ai].n, w: f.wi, n: S.ayahs[f.ai].w.length }));
+          const cb = concat(); const rs = await S.tjResync(cb.length > rate * 8 ? cb.slice(cb.length - rate * 8) : cb, allw, L.pos + r.committed); console.log('[wm] resync', JSON.stringify(rs));
+          if (rs.best >= 0 && rs.score >= Math.max(14, 0.8 * Math.min(rs.n, 30)) && rs.score - rs.localScore >= 4 && (rs.best < L.pos + r.committed - 2 || rs.best > L.pos + r.committed + 3)) {
+            L.pos += r.committed; const to = rs.best;
+            if (to > L.pos) { let c = 0; for (let k = L.pos; k < to; k++) { const f = L.flat[k]; if (!L.marks[f.ai][f.wi]) { L.marks[f.ai][f.wi] = { st: 'missing' }; c++; } } if (c) feedAdd('warn', `⚠️ فاتتك ${A2(c)} كلمة، كملت معاك من «${L.flat[to].t}»`); }
+            else feedAdd('tj', `↩️ رجعت لـ «${L.flat[to].t}»، كمّلت معاك من هنا`);
+            L.pos = to; L.noctx = true; L.stuck = 0; L.big = true; L.forceFinal = true; paintLive(); WB.tick = rate; return;
+          }
+          if (bad3 && rs.best >= 0 && rs.score >= Math.max(14, 0.8 * Math.min(rs.n, 30))) {
+            const p0 = L.pos; const fb = p0 + r.res.length - tail.length + tail.findIndex(x => x.err > 0.5);
+            if (rs.best > fb) {
+              for (let k = fb; k < rs.best; k++) { const f = L.flat[k]; const mk = L.marks[f.ai][f.wi]; if (!mk || mk.st === 'wrong') L.marks[f.ai][f.wi] = { st: 'missing' }; }
+              feedAdd('warn', `⚠️ يبدو إنك قفزت لـ «${L.flat[rs.best].t}»، كملت معاك من هنا`);
+              L.pos = rs.best; L.noctx = true; L.stuck = 0; L.big = true; L.forceFinal = true; paintLive(); WB.tick = rate; return;
+            }
+          }
+          L.stuck = 1;
+        }
         L.pos += r.committed; console.log('[wm] cut', r.cutFrame, 'all', (all.length / rate).toFixed(2), 'len', (WB.len / rate).toFixed(2));
         if (r.committed && r.cutFrame) { const off = all.length - wl + r.cutFrame * 320; const rest = concat().slice(Math.min(off, WB.len)); WB.buf = [rest]; WB.len = rest.length; WB.speech = Math.max(0, WB.speech - off); }
         else if (WB.len > rate * 12) { const rest = concat().slice(WB.len - rate * 8); WB.buf = [rest]; WB.len = rest.length; }
       } catch (e) { console.error(e); } finally { L.pending--; paintLive(); paintStatus(); }
     }); };
-    wflush = () => job(true);
+    wflush = () => { S.live.big = true; job(true); };
     sp.onaudioprocess = (e) => {
       const x = new Float32Array(e.inputBuffer.getChannelData(0)); let r = 0; for (let i = 0; i < x.length; i++) r += x[i] * x[i]; r = Math.sqrt(r / x.length);
       const thr = Math.max(0.012, noise * 3);
       if (r > thr) { WB.started = true; WB.speech += x.length; WB.sil = 0; } else { noise = noise * 0.95 + r * 0.05; if (WB.started) WB.sil += x.length; }
-      if (WB.started) { WB.buf.push(x); WB.len += x.length; }
+      if (WB.started && !(r <= thr && WB.sil > rate * 0.6)) { WB.buf.push(x); WB.len += x.length; }
       WB.tick += x.length; if (WB.tick >= rate * 0.4 && S.live.pending < 1) { WB.tick = 0; job(false); }
     };
   } else

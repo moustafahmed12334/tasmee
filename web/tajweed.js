@@ -119,10 +119,52 @@ async function stream(m) {
   let cutFrame = 0; const ci = c + n - 2; if (n && ci >= 0 && res[ci].endFrame >= 0) cutFrame = res[ci].endFrame + 2;
   const notes = {};
   for (let k = c; k < c + n; k++) { const r = res[k]; if (r.err > 0 && r.err <= 0.5) for (let q = r.a; q < r.b; q++) { if (st[q].s === 0) continue; const nn = mkNote(st[q], ID2TOK[E[q]] || '?', meta[q]); const arr = notes[r.id] || (notes[r.id] = []); if (!arr.some(a => a.text === nn.text)) arr.push(nn); } }
-  return { dbg: [E.length, H.length, end, H.map(h => ID2TOK[h] || '?').join(''), E.slice(0, 24).map(h => ID2TOK[h] || '?').join(''), res.map(r => r.err.toFixed(2) + '/' + r.endFrame).join(' ')], res: res.slice(c, c + n).map(r => ({ id: r.id, err: +r.err.toFixed(2) })), committed: n, cutFrame, T, notes };
+  return { dbg: [E.length, H.length, end, H.map(h => ID2TOK[h] || '?').join(''), E.slice(0, 24).map(h => ID2TOK[h] || '?').join(''), res.map(r => r.err.toFixed(2) + '/' + r.endFrame).join(' ')], res: res.slice(c, c + n).map(r => ({ id: r.id, err: +r.err.toFixed(2) })), committed: n, cutFrame, T, notes, nh: H.length };
+}
+
+// ---- re-sync: search every word of the range for where the speaker actually is ----
+const WPH = new Map();
+function wordPh(w) {
+  const key = w.k + '/' + w.w; if (WPH.has(key)) return WPH.get(key);
+  let out = []; const v = REF[w.k];
+  if (v) { const wm = wordIndexMap(v); if (wm.nWords === w.n) v.pi.forEach((id, i) => { if (wm.pw[i] === w.w) out.push(id); }); }
+  WPH.set(key, out); return out;
+}
+function candCost(E, H) {
+  const m = E.length, n = H.length; let prev = new Float32Array(n + 1); for (let j = 0; j <= n; j++) prev[j] = j * 0.4; let cur = new Float32Array(n + 1);
+  let best = prev[n];
+  for (let i = 1; i <= m; i++) { cur[0] = 0; const e = E[i - 1]; for (let j = 1; j <= n; j++) { let c = prev[j - 1] + (e === H[j - 1] ? 0 : 1); const d = prev[j] + 1; if (d < c) c = d; const t = cur[j - 1] + 1; if (t < c) c = t; cur[j] = c; } if (cur[n] < best) best = cur[n]; const tmp = prev; prev = cur; cur = tmp; }
+  return best / n;
+}
+async function resync(m) {
+  const x0 = m.pcm; let mean = 0; for (const v of x0) mean += v; mean /= x0.length; let va = 0; for (const v of x0) va += (v - mean) ** 2; va /= x0.length; const sd = Math.sqrt(va + 1e-7);
+  const x = new Float32Array(x0.length); for (let i = 0; i < x.length; i++) x[i] = (x0[i] - mean) / sd;
+  const out = await sess.run({ audio: new ort.Tensor('float32', x, [1, x.length]), attention_mask: new ort.Tensor('int64', new BigInt64Array(x.length).fill(1n), [1, x.length]) });
+  const { ids: H } = greedyF(out.logits_0_phonemes); const n = H.length; if (n < 6) return { n, best: -1 };
+  const W = m.words; const ph = W.map(wordPh); const need = Math.max(24, Math.round(n * 1.8));
+  // Smith-Waterman: where in the whole range does the heard phoneme string fit best (free start and end)?
+  const E = [], wOf = []; for (let k = 0; k < W.length; k++) for (const p of ph[k]) { E.push(p); wOf.push(k); }
+  const M = E.length; if (!M) return { n, best: -1 };
+  const lo = Math.max(0, m.cur - 2), hi = m.cur + 3;
+  let Hp = new Float32Array(M + 1), Hc = new Float32Array(M + 1), Sp = new Int32Array(M + 1), Sc = new Int32Array(M + 1);
+  let best = 0, bj = 0, bstart = 0, loc = 0;
+  for (let i = 1; i <= n; i++) {
+    Hc[0] = 0; Sc[0] = 0; const h = H[i - 1];
+    for (let j = 1; j <= M; j++) {
+      let v = Hp[j - 1] + (E[j - 1] === h ? 2 : -1.5), st = Hp[j - 1] > 0 ? Sp[j - 1] : j - 1;
+      if (Hp[j] - 1.5 > v) { v = Hp[j] - 1.5; st = Sp[j]; }
+      if (Hc[j - 1] - 1.5 > v) { v = Hc[j - 1] - 1.5; st = Sc[j - 1]; }
+      if (v <= 0) { v = 0; st = j; }
+      Hc[j] = v; Sc[j] = st;
+      if (v > best) { best = v; bj = j; bstart = st; }
+      const sw = wOf[Math.min(st, M - 1)]; if (v > loc && sw >= lo && sw <= hi) loc = v;
+    }
+    let t = Hp; Hp = Hc; Hc = t; t = Sp; Sp = Sc; Sc = t;
+  }
+  return { n, best: wOf[Math.min(bstart, M - 1)], endWord: wOf[Math.min(bj - 1, M - 1)], score: +best.toFixed(1), localScore: +loc.toFixed(1) };
 }
 self.onmessage = async (e) => {
   const m = e.data;
-  try { if (m.type === 'init') await init(m); else if (m.type === 'stream') { const r = await stream(m); self.postMessage({ type: 'result', id: m.id, ...r }); } else if (m.type === 'run') { const r = await run(m); self.postMessage({ type: 'result', id: m.id, ...r }); } }
+  try { if (m.type === 'init') await init(m); else if (m.type === 'resync') { const r = await resync(m); self.postMessage({ type: 'result', id: m.id, ...r }); } else if (m.type === 'stream') { const r = await stream(m); self.postMessage({ type: 'result', id: m.id, ...r }); } else if (m.type === 'run') { const r = await run(m); self.postMessage({ type: 'result', id: m.id, ...r }); } }
   catch (err) { self.postMessage({ type: 'error', id: m.id, message: String(err && err.message || err) }); }
 };
