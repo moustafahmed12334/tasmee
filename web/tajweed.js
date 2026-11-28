@@ -1,12 +1,11 @@
 // Tajweed-from-voice worker: wav2vec2 (distilled from quran-muaalem, QML 1.0 license) via onnxruntime-web.
-import * as ort from './libs/ort.min.mjs';
-ort.env.wasm.wasmPaths = new URL('libs/', self.location.href).href;
+import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.min.mjs';
+ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 ort.env.wasm.numThreads = 1;
 let sess = null, REF = null, ID2TOK = null;
 const MADD = new Set(['ا', 'ۦ', 'ۥ', '۪', 'ٲ']);
 
 async function fetchCached(url, onp) {
-  if (self.location.hostname === 'appassets.local') { const r0 = await fetch(url); if (!r0.ok) throw new Error('missing ' + url); const b0 = await r0.arrayBuffer(); onp && onp(1, 1); return b0; }
   const cache = await caches.open('tasmee-models-v1'); let r = await cache.match(url);
   if (!r) {
     const net = await fetch(url); if (!net.ok) throw new Error('تعذر تحميل ' + url);
@@ -73,8 +72,57 @@ async function run(m) {
   });
   return { notes, per: +per.toFixed(2), skipped: per > 0.55, dbg: [E.length, H.length, x0.length, E.slice(0,8), H.slice(0,8)] };
 }
+
+// ---- word-level streaming: expected phonemes of the next words vs a short sliding window ----
+function greedyF(L) {
+  const [, T, C] = L.dims; const ids = [], fr = []; let prev = -1;
+  for (let i = 0; i < T; i++) { let bi = 0, bv = -1e9; for (let c = 0; c < C; c++) { const v = L.data[i * C + c]; if (v > bv) { bv = v; bi = c; } } if (bi !== prev && bi !== 0) { ids.push(bi); fr.push(i); } prev = bi; }
+  return { ids, fr, T };
+}
+function alignStream(E, H) {
+  const m = E.length, n = H.length; const D = Array.from({ length: m + 1 }, () => new Float32Array(n + 1)); const B = Array.from({ length: m + 1 }, () => new Uint8Array(n + 1));
+  for (let j = 1; j <= n; j++) { D[0][j] = j * 0.7; B[0][j] = 2; }
+  for (let i = 1; i <= m; i++) { D[i][0] = i * 0.6; B[i][0] = 1; }
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+    const c = [D[i - 1][j - 1] + (E[i - 1] === H[j - 1] ? 0 : 1), D[i - 1][j] + 1, D[i][j - 1] + 1]; let k = 0; if (c[1] < c[k]) k = 1; if (c[2] < c[k]) k = 2; D[i][j] = c[k]; B[i][j] = k;
+  }
+  let bi = 0; for (let i = 0; i <= m; i++) if (D[i][n] <= D[bi][n]) bi = i;
+  const st = new Array(bi), hj = new Array(bi).fill(-1); let i = bi, j = n;
+  while (i > 0) { if (j === 0) { st[i - 1] = { s: 2 }; i--; continue; } const k = B[i][j]; if (k === 0) { st[i - 1] = E[i - 1] === H[j - 1] ? { s: 0 } : { s: 1, h: H[j - 1] }; hj[i - 1] = j - 1; i--; j--; } else if (k === 1) { st[i - 1] = { s: 2 }; i--; } else j--; }
+  return { st, hj, end: bi };
+}
+function mkNote(s, tok, mt) {
+  const rules = (mt.v.tr[mt.i] || []); let n; const madd = rules.find(r => /Madd/i.test(r.t));
+  if (madd && (s.s === 2 || MADD.has(tok))) n = { kind: 'madd', text: `${madd.ar}: ${s.s === 2 ? 'المد اتقصّر أو ناقص' : 'المد اتنطق مختلف'}` };
+  else if (rules.length) n = { kind: 'rule', text: `${rules[0].ar}: النطق مش مطابق للمتوقع` };
+  else if (/[\u064B-\u0652\u0670]|[َُِ۪]/.test(tok) && tok.length === 1 && !/[ء-ي]/.test(tok)) n = { kind: 'harakah', text: s.s === 2 ? 'حركة ناقصة' : 'حركة مختلفة' };
+  else n = { kind: 'letter', text: s.s === 2 ? `حرف «${tok}» ناقص` : `حرف «${tok}» اتنطق «${ID2TOK[s.h] || '؟'}»` };
+  return n;
+}
+async function stream(m) {
+  const x0 = m.pcm; let mean = 0; for (const v of x0) mean += v; mean /= x0.length; let va = 0; for (const v of x0) va += (v - mean) ** 2; va /= x0.length; const sd = Math.sqrt(va + 1e-7);
+  const x = new Float32Array(x0.length); for (let i = 0; i < x.length; i++) x[i] = (x0[i] - mean) / sd;
+  const out = await sess.run({ audio: new ort.Tensor('float32', x, [1, x.length]), attention_mask: new ort.Tensor('int64', new BigInt64Array(x.length).fill(1n), [1, x.length]) });
+  const { ids: H, fr, T } = greedyF(out.logits_0_phonemes);
+  const E = [], meta = [], wordsOf = [];
+  for (const w of m.words) { const v = REF[w.k]; if (!v) break; const wm = wordIndexMap(v); if (wm.nWords !== w.n) break; const a = E.length; v.pi.forEach((id, i) => { if (wm.pw[i] === w.w) { E.push(id); meta.push({ wid: w.id, k: w.k, i, v }); } }); if (E.length === a) break; wordsOf.push({ id: w.id, a, b: E.length }); }
+  if (!E.length || !H.length) return { res: [], committed: 0, cutFrame: 0, T };
+  const { st, hj, end } = alignStream(E, H);
+  const res = []; let lastEndFrame = 0;
+  for (const w of wordsOf) {
+    if (w.b > end) break; let bad = 0, lastj = -1; for (let q = w.a; q < w.b; q++) { if (st[q].s !== 0) bad++; if (hj[q] >= 0) lastj = hj[q]; }
+    const len = w.b - w.a; res.push({ id: w.id, err: bad / len, last: st[w.b - 1].s === 0, endFrame: lastj >= 0 ? fr[lastj] : -1, a: w.a, b: w.b });
+  }
+  // commit rule: hold back the last word unless it is perfect, or the speaker paused / finished
+  const c = m.ctx || 0; let n = 0;
+  if (m.final) n = Math.max(0, res.length - c); else for (let k = c; k < res.length; k++) { const nx = wordsOf[k + 1]; if (!nx) break; let mt = 0; for (let q = nx.a; q < Math.min(nx.b, end); q++) if (st[q].s === 0) mt++; if (mt >= 2) n = k + 1 - c; else break; }
+  let cutFrame = 0; const ci = c + n - 2; if (n && ci >= 0 && res[ci].endFrame >= 0) cutFrame = res[ci].endFrame + 2;
+  const notes = {};
+  for (let k = c; k < c + n; k++) { const r = res[k]; if (r.err > 0 && r.err <= 0.5) for (let q = r.a; q < r.b; q++) { if (st[q].s === 0) continue; const nn = mkNote(st[q], ID2TOK[E[q]] || '?', meta[q]); const arr = notes[r.id] || (notes[r.id] = []); if (!arr.some(a => a.text === nn.text)) arr.push(nn); } }
+  return { dbg: [E.length, H.length, end, H.map(h => ID2TOK[h] || '?').join(''), E.slice(0, 24).map(h => ID2TOK[h] || '?').join(''), res.map(r => r.err.toFixed(2) + '/' + r.endFrame).join(' ')], res: res.slice(c, c + n).map(r => ({ id: r.id, err: +r.err.toFixed(2) })), committed: n, cutFrame, T, notes };
+}
 self.onmessage = async (e) => {
   const m = e.data;
-  try { if (m.type === 'init') await init(m); else if (m.type === 'run') { const r = await run(m); self.postMessage({ type: 'result', id: m.id, ...r }); } }
+  try { if (m.type === 'init') await init(m); else if (m.type === 'stream') { const r = await stream(m); self.postMessage({ type: 'result', id: m.id, ...r }); } else if (m.type === 'run') { const r = await run(m); self.postMessage({ type: 'result', id: m.id, ...r }); } }
   catch (err) { self.postMessage({ type: 'error', id: m.id, message: String(err && err.message || err) }); }
 };

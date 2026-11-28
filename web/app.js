@@ -65,7 +65,7 @@ async function ensureTajweed() {
     const w = new Worker('tajweed.js', { type: 'module' }); const pend = new Map(); let nid = 1;
     w.onmessage = (e) => { const m = e.data;
       if (m.type === 'progress') { S.tj.pct = m.pct; paintModel(); }
-      else if (m.type === 'ready') { S.tjAsr = (pcm, words) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'run', id, pcm, words }, [pcm.buffer]); }); S.tj = { state: 'ready', pct: 100 }; paintModel(); resolve(S.tjAsr); }
+      else if (m.type === 'ready') { S.tjAsr = (pcm, words) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'run', id, pcm, words }, [pcm.buffer]); }); S.tjStream = (pcm, words, final, ctx) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'stream', id, pcm, words, final, ctx }, [pcm.buffer]); }); S.tj = { state: 'ready', pct: 100 }; paintModel(); resolve(S.tjAsr); }
       else if (m.type === 'result') { pend.get(m.id)?.[0](m); pend.delete(m.id); }
       else if (m.type === 'error') { if (m.id && pend.has(m.id)) { pend.get(m.id)[1](new Error(m.message)); pend.delete(m.id); } else { S.tj = { state: 'error', pct: 0, msg: m.message }; paintModel(); reject(new Error(m.message)); } } };
     w.onerror = (e) => { S.tj = { state: 'error', pct: 0, msg: e.message || 'worker error' }; paintModel(); reject(new Error(e.message)); };
@@ -140,11 +140,12 @@ function drawRecord(state) {
   <div class="card"><div class="ayahs" id="ay">${ayahHTML(S.live && S.live.marks, S.live && S.live.pos)}</div><div style="display:flex;justify-content:center;gap:18px;margin-top:6px">${S.hide ? '<button class="back" id="peek">👁 إظهار / إخفاء</button>' : ''}<button class="back" id="listen">🔊 استمع للشيخ</button></div></div>
   <canvas class="wave" id="wave" width="480" height="56"></canvas>
   <div class="feed" id="feed"></div>
-  <div class="mic-wrap"><button class="mic ${state == 'rec' ? 'rec' : ''}" id="mic"><svg viewBox="0 0 24 24">${state == 'rec' ? '<rect x="6" y="6" width="12" height="12" rx="2"/>' : '<path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-3.1A7 7 0 0019 11h-2z"/>'}</svg></button><div class="cap" id="cap">${state == 'rec' ? 'بسمّع… اضغط للإنهاء' : 'اضغط على المايك وابدأ القراءة'}</div></div><div class="cap" id="model"></div>`;
+  <div class="mic-wrap"><button class="mic ${state == 'rec' ? 'rec' : ''}" id="mic"><svg viewBox="0 0 24 24">${state == 'rec' ? '<rect x="6" y="6" width="12" height="12" rx="2"/>' : '<path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-3.1A7 7 0 0019 11h-2z"/>'}</svg></button><div class="cap" id="cap">${state == 'rec' ? 'بسمّع… اضغط للإنهاء' : 'اضغط على المايك وابدأ القراءة'}</div></div><div style="text-align:center;margin-top:8px"><button class="back" id="wmb"></button></div><div class="cap" id="model"></div>`;
   $('#back').onclick = () => { stopStream(); stopAudio(); home(); };
   $('#listen').onclick = () => (S.audio ? stopAudio() : playAyahs());
   const pk = $('#peek'); if (pk) pk.onclick = () => { S.revealed = !S.revealed; paintLive(); };
   $('#mic').onclick = () => (state == 'rec' ? stopRec() : startRec());
+  const wmb = $('#wmb'); const wmPaint = () => { wmb.textContent = ls.get('wm', false) ? '⚡ وضع الكلمة الفورية: شغّال (اضغط للتبديل لوضع الجملة)' : '🗣 وضع الجملة (اضغط لتجرب الكلمة الفورية ⚡)'; }; wmPaint(); wmb.style.display = state == 'rec' ? 'none' : ''; wmb.onclick = () => { const on = !ls.get('wm', false); ls.set('wm', on); if (on) { ls.set('tj', true); ensureTajweed().catch(() => {}); } wmPaint(); };
   paintModel(); if (S.model.state !== 'ready') ensureModel().catch(() => {});
 }
 
@@ -179,7 +180,9 @@ function pushSegment(pcm) {
 function paintStatus() { const c = $('#cap'); if (!c || !S.rec) return; const L = S.live; c.textContent = `بسمّع… ${A2(Math.floor((Date.now() - S.t0) / 1000))} ث${L.pending ? ' (بصحّح…)' : ''}، اضغط للإنهاء`; }
 
 async function startRec() {
-  if (S.model.state !== 'ready') { const c = $('#cap'); if (c) c.textContent = 'استنى النموذج يخلص تحميل الأول…'; ensureModel().catch(() => {}); return; }
+  const WMODE = ls.get('wm', false);
+  if (WMODE && !S.tjStream) { const c = $('#cap'); if (c) c.textContent = 'استنى نموذج الكلمة الفورية يخلص تحميل الأول…'; ensureTajweed().catch(() => {}); return; }
+  if (!WMODE && S.model.state !== 'ready') { const c = $('#cap'); if (c) c.textContent = 'استنى النموذج يخلص تحميل الأول…'; ensureModel().catch(() => {}); return; }
   resetLive(); S.revealed = !S.hide;
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
   catch (e) { $('#cap').textContent = 'لازم تسمح للمتصفح باستخدام المايك'; return; }
@@ -188,6 +191,35 @@ async function startRec() {
   const sp = ac.createScriptProcessor(4096, 1, 1); const mute = ac.createGain(); mute.gain.value = 0; src.connect(sp); sp.connect(mute); mute.connect(ac.destination);
   const rate = ac.sampleRate; let seg = [], segLen = 0, speechLen = 0, silLen = 0, noise = 0.005, started = false;
   const flush = () => { if (speechLen >= rate * 0.7) { const pcm = new Float32Array(segLen); let o = 0; for (const b of seg) { pcm.set(b, o); o += b.length; } pushSegment(pcm); } seg = []; segLen = 0; speechLen = 0; silLen = 0; };
+  let wflush = null;
+  if (WMODE) {
+    const WB = { buf: [], len: 0, speech: 0, sil: 0, started: false, tick: 0 };
+    const concat = () => { const o = new Float32Array(WB.len); let k = 0; for (const b of WB.buf) { o.set(b, k); k += b.length; } return o; };
+    const job = (final) => { const L = S.live; L.pending++; paintStatus(); L.queue = L.queue.then(async () => {
+      try {
+        if (!WB.len || WB.speech < rate * 0.3) return;
+        const all = concat(); const MAXW = rate * 3.5; const win = all.length > MAXW ? all.slice(all.length - MAXW) : all.slice();
+        const ctx = L.pos > 0 ? 1 : 0; const words = L.flat.slice(L.pos - ctx, L.pos + 12).map(f => ({ id: f.ai + ':' + f.wi, k: S.curSurah + ':' + S.ayahs[f.ai].n, w: f.wi, n: S.ayahs[f.ai].w.length }));
+        if (!words.length) return;
+        const t0 = performance.now(); const wl = win.length; const r = await S.tjStream(win, words, final || WB.sil >= rate * 0.4, ctx);
+        console.log('[wm]', Math.round(performance.now() - t0) + 'ms', 'win', (wl / rate).toFixed(1) + 's', 'commit', r.committed, JSON.stringify(r.dbg));
+        r.res.forEach((x) => { const [ai, wi] = x.id.split(':').map(Number); const st = x.err <= 0.34 ? 'ok' : x.err >= 0.8 ? 'missing' : 'wrong'; const m = { st }; L.marks[ai][wi] = m; const tx = S.ayahs[ai].w[wi].t;
+          if (st === 'wrong') feedAdd('bad', `✖ غلط في «${tx}»`); else if (st === 'missing') feedAdd('warn', `⚠️ فاتتك «${tx}»`);
+          const n = (r.notes || {})[x.id]; if (n && n.length) { m.tj = n; n.forEach(q => feedAdd('tj', `🎧 «${tx}»: ${q.text}`)); } });
+        L.pos += r.committed; console.log('[wm] cut', r.cutFrame, 'all', (all.length / rate).toFixed(2), 'len', (WB.len / rate).toFixed(2));
+        if (r.committed && r.cutFrame) { const off = all.length - wl + r.cutFrame * 320; const rest = concat().slice(Math.min(off, WB.len)); WB.buf = [rest]; WB.len = rest.length; WB.speech = Math.max(0, WB.speech - off); }
+        else if (WB.len > rate * 12) { const rest = concat().slice(WB.len - rate * 8); WB.buf = [rest]; WB.len = rest.length; }
+      } catch (e) { console.error(e); } finally { L.pending--; paintLive(); paintStatus(); }
+    }); };
+    wflush = () => job(true);
+    sp.onaudioprocess = (e) => {
+      const x = new Float32Array(e.inputBuffer.getChannelData(0)); let r = 0; for (let i = 0; i < x.length; i++) r += x[i] * x[i]; r = Math.sqrt(r / x.length);
+      const thr = Math.max(0.012, noise * 3);
+      if (r > thr) { WB.started = true; WB.speech += x.length; WB.sil = 0; } else { noise = noise * 0.95 + r * 0.05; if (WB.started) WB.sil += x.length; }
+      if (WB.started) { WB.buf.push(x); WB.len += x.length; }
+      WB.tick += x.length; if (WB.tick >= rate * 0.4 && S.live.pending < 1) { WB.tick = 0; job(false); }
+    };
+  } else
   sp.onaudioprocess = (e) => {
     const x = new Float32Array(e.inputBuffer.getChannelData(0)); let r = 0; for (let i = 0; i < x.length; i++) r += x[i] * x[i]; r = Math.sqrt(r / x.length);
     const thr = Math.max(0.012, noise * 3);
@@ -196,7 +228,7 @@ async function startRec() {
     if (started && ((silLen >= rate * 0.4 && speechLen > 0) || segLen >= rate * 14)) { flush(); if (!(segLen)) started = false; }
   };
   let mr = null; try { mr = new MediaRecorder(stream); S.chunks = []; mr.ondataavailable = e => e.data.size && S.chunks.push(e.data); mr.start(); } catch {}
-  stopAudio(); S.rec = { stream, ac, sp, flush, mr, state: 'recording' }; S.t0 = Date.now(); drawRecord('rec');
+  stopAudio(); S.rec = { stream, ac, sp, flush: wflush || flush, mr, state: 'recording' }; S.t0 = Date.now(); drawRecord('rec');
   const buf = new Uint8Array(an.frequencyBinCount); const cv = $('#wave'); const g = cv.getContext('2d');
   const draw = () => { if (!S.rec) return; an.getByteFrequencyData(buf); g.clearRect(0, 0, 480, 56); const n = 48; for (let i = 0; i < n; i++) { const v = buf[Math.floor(i * 60 / n) + 2] / 255; const h = 4 + v * 50; g.fillStyle = '#d4af37'; g.fillRect(480 - (i + 1) * 10, 28 - h / 2, 6, h); } paintStatus(); S.raf = requestAnimationFrame(draw); };
   draw(); paintLive();
@@ -345,12 +377,14 @@ async function settingsScreen() {
   const rt = ls.get('remind', ''), rec = ls.get('reciter', 'Alafasy_128kbps');
   app.innerHTML = `<div class="top"><div class="brand">إعدادات</div><span></span></div>
   <div class="card"><div class="toggle"><span>وضع الأطفال (واجهة أكبر ونجوم)</span><div class="sw ${S.kids() ? 'on' : ''}" id="kd"></div></div></div>
+  <div class="card"><div class="toggle"><span>وضع الكلمة الفورية (تصحيح كل كلمة وانت بتقرأ، تجريبي)</span><div class="sw ${ls.get('wm', false) ? 'on' : ''}" id="wmt"></div></div></div>
   <div class="card"><div class="toggle"><span>كشف التجويد من صوتك (تحميل حوالي ١٢٠ ميجا مرة واحدة)</span><div class="sw ${tjOn() ? 'on' : ''}" id="tjt"></div></div></div>
   <div class="card"><label class="lbl">صوت القارئ للاستماع</label><select id="rc">${Object.entries(RECITERS).map(([k, v]) => `<option value="${k}" ${k == rec ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
   <div class="card"><label class="lbl">تذكير يومي بالتسميع</label><input type="time" id="rm" value="${rt}" style="width:100%;background:var(--bg2);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:16px">
   <button class="btn" id="ics">أضف التذكير لتقويم الموبايل</button><button class="btn ghost" id="ntf">فعّل تنبيه المتصفح</button><div class="disc" style="text-align:right">تذكير التقويم هو الأضمن: بيرن حتى والتطبيق مقفول. تنبيه المتصفح بيشتغل بس والتطبيق مفتوح، ومعاه بانر تذكير في الرئيسية.</div></div>
   <div class="card"><button class="btn ghost" id="abt" style="margin:0 0 10px">عن التطبيق والتنبيه المهم</button><button class="btn ghost" id="clr" style="margin:0">مسح كل البيانات من الموبايل</button></div>${navHTML('settings')}`; navWire();
   $('#kd').onclick = () => { ls.set('kids', !S.kids()); document.body.classList.toggle('kids', S.kids()); $('#kd').classList.toggle('on', S.kids()); };
+  $('#wmt').onclick = () => { const on = !ls.get('wm', false); ls.set('wm', on); if (on) { ls.set('tj', true); $('#tjt').classList.add('on'); ensureTajweed().catch(() => {}); } $('#wmt').classList.toggle('on', on); };
   $('#tjt').onclick = () => { ls.set('tj', !tjOn()); $('#tjt').classList.toggle('on', tjOn()); if (tjOn() && S.model.state === 'ready') ensureTajweed().catch(() => {}); };
   $('#abt').onclick = () => aboutScreen(false);
   $('#rc').onchange = (e) => ls.set('reciter', e.target.value);
