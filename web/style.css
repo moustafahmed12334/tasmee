@@ -56,3 +56,5 @@ body.kids{font-size:18px}body.kids .ayahs{font-size:40px}body.kids .btn{font-siz
 .w.tjn{text-decoration:underline wavy #5cc8ff;text-underline-offset:10px}
 
 .feed{min-height:8px;margin:6px 0}.fi{padding:7px 12px;margin:4px 0;border-radius:12px;font-size:15px;animation:fi .25s}.fi.bad{background:rgba(255,107,94,.15);color:var(--bad)}.fi.warn{background:rgba(240,179,74,.15);color:var(--warn)}.fi.tj{background:rgba(92,200,255,.12);color:#5cc8ff}@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+
+.jmp{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;z-index:99}.jbox{background:#0f1f17;border:1px solid var(--gold);border-radius:16px;padding:20px;width:86%;max-width:420px;text-align:center}.jt{font-size:19px;margin-bottom:14px;color:#ffb4a8;line-height:1.7}

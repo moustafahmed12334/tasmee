@@ -161,6 +161,7 @@ function pushSegment(pcm) {
   const pcmTj = tjOn() && S.tjAsr ? pcm.slice() : null;
   L.queue = L.queue.then(async () => {
     try {
+      if (L.paused) return;
       const asr = await ensureModel();
       const out = await asr(pcm);
       const heard = (out.text || '').trim(); console.log('[seg]', heard); if (heard) L.heard.push(heard);
@@ -169,14 +170,17 @@ function pushSegment(pcm) {
       const goodN = (mk) => mk.filter(m => m.st === 'ok' || m.st === 'close').length;
       if (hw.length >= 3 && goodN(al.marks) < 0.4 * hw.length) {
         let bs = -1, bg = 0, bal = null;
-        for (let s = 0; s < L.flat.length; s++) { if (Math.abs(s - L.pos) <= 3) continue; const w2 = L.flat.slice(s, s + hw.length + 4); const x = alignLive(w2.map(f => f.t), hw); const g = goodN(x.marks); if (g > bg) { bg = g; bs = s; bal = x; } }
+        for (let s = 0; s < L.flat.length; s++) { if (Math.abs(s - L.pos) <= 3) continue; const w2 = L.flat.slice(s, s + hw.length + 4); const x = alignLive(w2.map(f => f.t), hw); const g = goodN(x.marks) - (x.marks[0] && x.marks[0].st === 'missing' ? 0.5 : 0); if (g > bg) { bg = g; bs = s; bal = x; } }
         if (bs >= 0 && bg >= Math.max(3, 0.7 * hw.length) && bg > goodN(al.marks) + 2) {
-          if (bs > L.pos) { let c = 0; for (let k = L.pos; k < bs; k++) { const f = L.flat[k]; if (!L.marks[f.ai][f.wi]) { L.marks[f.ai][f.wi] = { st: 'missing' }; c++; } } if (c) feedAdd('warn', `⚠️ فاتتك ${A2(c)} كلمة، كملت معاك من «${L.flat[bs].t}»`); }
-          else feedAdd('tj', `↩️ رجعت لـ «${L.flat[bs].t}»، كمّلت معاك من هنا`);
+          const kd = bs > L.pos ? 'skip' : 'back'; const ch = await askJump(kd, kd === 'skip' ? skipMsg(L.pos, bs) : backMsg(bs), false);
+          if (ch === 'back') return;
+          if (bs > L.pos) { for (let k = L.pos; k < bs; k++) { const f = L.flat[k]; if (!L.marks[f.ai][f.wi]) L.marks[f.ai][f.wi] = { st: 'missing' }; } }
           L.pos = bs; base = bs; al = bal;
         }
       }
       const { marks, consumed } = al;
+      { let run = null; for (let k = 0; k < marks.length; k++) { if (marks[k].st === 'missing') { if (!run) run = [k, k]; else run[1] = k; } else if (run && run[1] > run[0]) break; else run = null; }
+        if (run && run[1] > run[0]) { const ch = await askJump('skip', skipMsg(base + run[0], base + run[1] + 1), false); if (ch === 'back') return; } }
       const win = L.flat.slice(base, base + Math.max(12, hw.length * 2 + 6));
       marks.forEach((m, k) => { const f = win[k]; L.marks[f.ai][f.wi] = m; });
       marks.forEach((m, k) => { const f = win[k]; if (m.st === 'wrong') feedAdd('bad', `✖ غلط في «${S.ayahs[f.ai].w[f.wi].t}»${m.heard ? ` — سمعتك «${m.heard}»` : ''}`); else if (m.st === 'missing') feedAdd('warn', `⚠️ فاتتك «${S.ayahs[f.ai].w[f.wi].t}»`); });
@@ -191,6 +195,28 @@ function pushSegment(pcm) {
 }
 function paintStatus() { const c = $('#cap'); if (!c || !S.rec) return; const L = S.live; c.textContent = `بسمّع… ${A2(Math.floor((Date.now() - S.t0) / 1000))} ث${L.pending ? ' (بصحّح…)' : ''}، اضغط للإنهاء`; }
 
+// ---------- skip / jump: act like a teacher (vibrate, say what was skipped, pause, ask) ----------
+function skipMsg(from, to) {
+  const L = S.live, m = new Map(); for (let k = from; k < to; k++) { const f = L.flat[k]; m.set(f.ai, (m.get(f.ai) || 0) + 1); }
+  const full = [], part = []; for (const [ai, c] of m) (c >= Math.ceil(0.75 * S.ayahs[ai].w.length) ? full : part).push([ai, c]);
+  const out = []; if (full.length) out.push((full.length > 1 ? 'سبت آيات ' : 'سبت آية ') + full.map(([ai]) => A2(S.ayahs[ai].n)).join(' و '));
+  if (part.length) out.push('سبت ' + part.map(([ai, c]) => `${A2(c)} كلمة في آية ${A2(S.ayahs[ai].n)}`).join(' و ') + ` (من «${L.flat[from].t}»)`);
+  return out.join('، ');
+}
+function backMsg(to) { const f = S.live.flat[to]; return `رجعت لورا لـ «${f.t}» (آية ${A2(S.ayahs[f.ai].n)})`; }
+function askJump(kind, msg, keepBuf) {
+  return new Promise((res) => {
+    const L = S.live; L.paused = true; if (S.rec) { S.rec.paused = true; try { S.rec.mr && S.rec.mr.state === 'recording' && S.rec.mr.pause(); } catch {} }
+    try { navigator.vibrate && navigator.vibrate([250, 120, 250]); } catch {}
+    feedAdd('bad', '⚠️ ' + msg);
+    const d = document.createElement('div'); d.id = 'jmp'; d.className = 'jmp';
+    d.innerHTML = `<div class="jbox"><div class="jt">⚠️ ${msg}</div><button class="btn" id="jb">${kind === 'skip' ? 'ارجع اقرأ اللي فات' : 'ارجع لمكاني'}</button><button class="btn ghost" id="jc">كمّل من هنا</button></div>`;
+    document.body.appendChild(d);
+    const done = (c) => { d.remove(); if (c === 'back' || !keepBuf) { try { S.resetBuf && S.resetBuf(); } catch {} } L.paused = false; if (S.rec) { S.rec.paused = false; try { S.rec.mr && S.rec.mr.state === 'paused' && S.rec.mr.resume(); } catch {} } res(c); };
+    document.getElementById('jb').onclick = () => done('back'); document.getElementById('jc').onclick = () => done('cont');
+  });
+}
+
 async function startRec() {
   const WMODE = ls.get('wm', false);
   if (WMODE && !S.tjStream) { const c = $('#cap'); if (c) c.textContent = 'استنى نموذج الكلمة الفورية يخلص تحميل الأول…'; ensureTajweed().catch(() => {}); return; }
@@ -202,6 +228,7 @@ async function startRec() {
   const src = ac.createMediaStreamSource(stream); const an = ac.createAnalyser(); an.fftSize = 512; src.connect(an);
   const sp = ac.createScriptProcessor(4096, 1, 1); const mute = ac.createGain(); mute.gain.value = 0; src.connect(sp); sp.connect(mute); mute.connect(ac.destination);
   const rate = ac.sampleRate; let seg = [], segLen = 0, speechLen = 0, silLen = 0, noise = 0.005, started = false;
+  S.resetBuf = () => { seg = []; segLen = 0; speechLen = 0; silLen = 0; started = false; };
   const flush = () => { if (speechLen >= rate * 0.7) { const pcm = new Float32Array(segLen); let o = 0; for (const b of seg) { pcm.set(b, o); o += b.length; } pushSegment(pcm); } seg = []; segLen = 0; speechLen = 0; silLen = 0; };
   let wflush = null;
   if (WMODE) {
@@ -209,7 +236,7 @@ async function startRec() {
     const concat = () => { const o = new Float32Array(WB.len); let k = 0; for (const b of WB.buf) { o.set(b, k); k += b.length; } return o; };
     const job = (final) => { const L = S.live; L.pending++; paintStatus(); L.queue = L.queue.then(async () => {
       try {
-        if (!WB.len || WB.speech < rate * 0.3) return;
+        if (L.paused || !WB.len || WB.speech < rate * 0.3) return;
         const all = concat(); const MAXW = rate * (L.big ? 8 : 5); L.big = false; const ff = L.forceFinal; L.forceFinal = false; L.big = false; const win = all.length > MAXW ? all.slice(all.length - MAXW) : all.slice();
         const ctx = L.pos > 0 && !L.noctx ? 1 : 0; const words = L.flat.slice(L.pos - ctx, L.pos + 26).map(f => ({ id: f.ai + ':' + f.wi, k: S.curSurah + ':' + S.ayahs[f.ai].n, w: f.wi, n: S.ayahs[f.ai].w.length }));
         if (!words.length) return;
@@ -218,22 +245,32 @@ async function startRec() {
         r.res.forEach((x) => { const [ai, wi] = x.id.split(':').map(Number); const st = x.err <= 0.34 ? 'ok' : x.err >= 0.8 ? 'missing' : 'wrong'; const m = { st }; L.marks[ai][wi] = m; const tx = S.ayahs[ai].w[wi].t;
           if (st === 'wrong') feedAdd('bad', `✖ غلط في «${tx}»`); else if (st === 'missing') feedAdd('warn', `⚠️ فاتتك «${tx}»`);
           const n = (r.notes || {})[x.id]; if (n && n.length) { m.tj = n; n.forEach(q => feedAdd('tj', `🎧 «${tx}»: ${q.text}`)); } });
+        if (!final && !ff) {
+          let run = null; for (let k = 0; k < r.res.length; k++) { if (r.res[k].err >= 0.8) { if (!run) run = [k, k]; else run[1] = k; } else if (run && run[1] > run[0]) break; else run = null; }
+          if (run && run[1] > run[0]) {
+            const from = L.pos + run[0], to = L.pos + run[1] + 1;
+            const ch = await askJump('skip', skipMsg(from, to), true);
+            if (ch === 'back') { for (let k = from; k < L.pos + r.committed; k++) { const f = L.flat[k]; L.marks[f.ai][f.wi] = null; } L.pos = from; L.noctx = true; L.stuck = 0; paintLive(); return; }
+          }
+        }
         if (r.committed) { L.stuck = 0; L.noctx = false; } else if ((r.nh || 0) >= 10 || wl >= rate * 2.5) L.stuck = (L.stuck || 0) + 1;
         const tail = r.res.slice(-3); const bad3 = tail.length >= 2 && tail.filter(x => x.err > 0.5).length >= 2;
         if (!final && (L.stuck >= 2 || bad3)) {
           const allw = L.flat.map(f => ({ id: f.ai + ':' + f.wi, k: S.curSurah + ':' + S.ayahs[f.ai].n, w: f.wi, n: S.ayahs[f.ai].w.length }));
           const cb = concat(); const rs = await S.tjResync(cb.length > rate * 8 ? cb.slice(cb.length - rate * 8) : cb, allw, L.pos + r.committed); console.log('[wm] resync', JSON.stringify(rs));
           if (rs.best >= 0 && rs.score >= Math.max(14, 0.8 * Math.min(rs.n, 30)) && rs.score - rs.localScore >= 4 && (rs.best < L.pos + r.committed - 2 || rs.best > L.pos + r.committed + 3)) {
-            L.pos += r.committed; const to = rs.best;
-            if (to > L.pos) { let c = 0; for (let k = L.pos; k < to; k++) { const f = L.flat[k]; if (!L.marks[f.ai][f.wi]) { L.marks[f.ai][f.wi] = { st: 'missing' }; c++; } } if (c) feedAdd('warn', `⚠️ فاتتك ${A2(c)} كلمة، كملت معاك من «${L.flat[to].t}»`); }
-            else feedAdd('tj', `↩️ رجعت لـ «${L.flat[to].t}»، كمّلت معاك من هنا`);
+            L.pos += r.committed; const to = rs.best; const kd = to > L.pos ? 'skip' : 'back';
+            const ch = await askJump(kd, kd === 'skip' ? skipMsg(L.pos, to) : backMsg(to), true);
+            if (ch === 'back') { L.noctx = true; L.stuck = 0; paintLive(); return; }
+            if (to > L.pos) { for (let k = L.pos; k < to; k++) { const f = L.flat[k]; if (!L.marks[f.ai][f.wi]) L.marks[f.ai][f.wi] = { st: 'missing' }; } }
             L.pos = to; L.noctx = true; L.stuck = 0; L.big = true; L.forceFinal = true; paintLive(); WB.tick = rate; return;
           }
           if (bad3 && rs.best >= 0 && rs.score >= Math.max(14, 0.8 * Math.min(rs.n, 30))) {
             const p0 = L.pos; const fb = p0 + r.res.length - tail.length + tail.findIndex(x => x.err > 0.5);
             if (rs.best > fb) {
+              const ch = await askJump('skip', skipMsg(fb, rs.best), true);
+              if (ch === 'back') { for (let k = fb; k < p0 + r.committed; k++) { const f = L.flat[k]; L.marks[f.ai][f.wi] = null; } L.pos = fb; L.noctx = true; L.stuck = 0; paintLive(); return; }
               for (let k = fb; k < rs.best; k++) { const f = L.flat[k]; const mk = L.marks[f.ai][f.wi]; if (!mk || mk.st === 'wrong') L.marks[f.ai][f.wi] = { st: 'missing' }; }
-              feedAdd('warn', `⚠️ يبدو إنك قفزت لـ «${L.flat[rs.best].t}»، كملت معاك من هنا`);
               L.pos = rs.best; L.noctx = true; L.stuck = 0; L.big = true; L.forceFinal = true; paintLive(); WB.tick = rate; return;
             }
           }
@@ -245,7 +282,9 @@ async function startRec() {
       } catch (e) { console.error(e); } finally { L.pending--; paintLive(); paintStatus(); }
     }); };
     wflush = () => { S.live.big = true; job(true); };
+    S.resetBuf = () => { WB.buf = []; WB.len = 0; WB.speech = 0; WB.sil = 0; WB.started = false; WB.tick = 0; };
     sp.onaudioprocess = (e) => {
+      if (S.rec && S.rec.paused) return;
       const x = new Float32Array(e.inputBuffer.getChannelData(0)); let r = 0; for (let i = 0; i < x.length; i++) r += x[i] * x[i]; r = Math.sqrt(r / x.length);
       const thr = Math.max(0.012, noise * 3);
       if (r > thr) { WB.started = true; WB.speech += x.length; WB.sil = 0; } else { noise = noise * 0.95 + r * 0.05; if (WB.started) WB.sil += x.length; }
@@ -254,6 +293,7 @@ async function startRec() {
     };
   } else
   sp.onaudioprocess = (e) => {
+    if (S.rec && S.rec.paused) return;
     const x = new Float32Array(e.inputBuffer.getChannelData(0)); let r = 0; for (let i = 0; i < x.length; i++) r += x[i] * x[i]; r = Math.sqrt(r / x.length);
     const thr = Math.max(0.012, noise * 3);
     if (r > thr) { started = true; speechLen += x.length; silLen = 0; seg.push(x); segLen += x.length; }
