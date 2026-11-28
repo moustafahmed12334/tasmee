@@ -65,7 +65,7 @@ async function ensureTajweed() {
     const w = new Worker('tajweed.js', { type: 'module' }); const pend = new Map(); let nid = 1;
     w.onmessage = (e) => { const m = e.data;
       if (m.type === 'progress') { S.tj.pct = m.pct; paintModel(); }
-      else if (m.type === 'ready') { S.tjAsr = (pcm, words) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'run', id, pcm, words }, [pcm.buffer]); }); S.tjResync = (pcm, words, cur) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'resync', id, pcm, words, cur }, [pcm.buffer]); }); S.tjStream = (pcm, words, final, ctx) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'stream', id, pcm, words, final, ctx }, [pcm.buffer]); }); S.tj = { state: 'ready', pct: 100 }; paintModel(); resolve(S.tjAsr); }
+      else if (m.type === 'ready') { S.tjAsr = (pcm, words) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'run', id, pcm, words, lvl: LVL() }, [pcm.buffer]); }); S.tjResync = (pcm, words, cur) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'resync', id, pcm, words, cur }, [pcm.buffer]); }); S.tjStream = (pcm, words, final, ctx) => new Promise((res, rej) => { const id = nid++; pend.set(id, [res, rej]); w.postMessage({ type: 'stream', id, pcm, words, final, ctx, lvl: LVL() }, [pcm.buffer]); }); S.tj = { state: 'ready', pct: 100 }; paintModel(); resolve(S.tjAsr); }
       else if (m.type === 'result') { pend.get(m.id)?.[0](m); pend.delete(m.id); }
       else if (m.type === 'error') { if (m.id && pend.has(m.id)) { pend.get(m.id)[1](new Error(m.message)); pend.delete(m.id); } else { S.tj = { state: 'error', pct: 0, msg: m.message }; paintModel(); reject(new Error(m.message)); } } };
     w.onerror = (e) => { S.tj = { state: 'error', pct: 0, msg: e.message || 'worker error' }; paintModel(); reject(new Error(e.message)); };
@@ -122,6 +122,12 @@ function homeExtras() {
   document.querySelectorAll('.kidbtn').forEach(b => b.onclick = () => { const n = +b.dataset.s; S.surah = n; S.from = 1; S.to = S.surahs.find(x => x.n == n).c; save(); startSession({ surah: n }); });
 }
 S.kids = () => ls.get('kids', false);
+const LVL = () => ls.get('lvl', 2);
+const LVLN = { 1: 'متساهل', 2: 'عادي', 3: 'متشدد' };
+const LVLD = { 1: 'الكلمات بس: غلط أو ناقصة أو قفز، من غير ملاحظات نطق', 2: 'الكلمات + حرف اتنطق غلط أو ناقص + مد ناقص أو متغيّر', 3: 'كل ملاحظات النطق اللي التطبيق يقدر يكتشفها (حروف، حركات، حروف المد وأماكن القلقلة) بحساسية أعلى، وفيه احتمال تنبيهات غلط. مش بيقيس طول المد ولا الغنة' };
+const tjFilter = (n) => { const l = LVL(); if (l === 1) return []; if (l === 3) return n; return n.filter(x => x.kind === 'letter' || x.kind === 'madd'); };
+function lvlBar(id) { return `<div class="lvl" id="${id}">${[1, 2, 3].map(v => `<button class="lv ${LVL() === v ? 'on' : ''}" data-v="${v}">${LVLN[v]}</button>`).join('')}</div><div class="cap lvd" style="margin-top:4px">${LVLD[LVL()]}</div>`; }
+function lvlWire(id, after) { document.querySelectorAll('#' + id + ' .lv').forEach(b => b.onclick = () => { ls.set('lvl', +b.dataset.v); document.querySelectorAll('#' + id + ' .lv').forEach(x => x.classList.toggle('on', x === b)); const d = b.parentElement.nextElementSibling; if (d) d.textContent = LVLD[LVL()]; if (after) after(); }); }
 const save = () => { ls.set('surah', S.surah); ls.set('from', S.from); ls.set('to', S.to); ls.set('hide', S.hide); };
 function calcStreak(h) { const days = new Set(h.map(x => x.day)); let n = 0; const d = new Date(); if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1); while (days.has(d.toDateString())) { n++; d.setDate(d.getDate() - 1); } return n; }
 
@@ -140,12 +146,12 @@ function drawRecord(state) {
   <div class="card"><div class="ayahs" id="ay">${ayahHTML(S.live && S.live.marks, S.live && S.live.pos)}</div><div style="display:flex;justify-content:center;gap:18px;margin-top:6px">${S.hide ? '<button class="back" id="peek">👁 إظهار / إخفاء</button>' : ''}<button class="back" id="listen">🔊 استمع للشيخ</button></div></div>
   <canvas class="wave" id="wave" width="480" height="56"></canvas>
   <div class="feed" id="feed"></div>
-  <div class="mic-wrap"><button class="mic ${state == 'rec' ? 'rec' : ''}" id="mic"><svg viewBox="0 0 24 24">${state == 'rec' ? '<rect x="6" y="6" width="12" height="12" rx="2"/>' : '<path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-3.1A7 7 0 0019 11h-2z"/>'}</svg></button><div class="cap" id="cap">${state == 'rec' ? 'بسمّع… اضغط للإنهاء' : 'اضغط على المايك وابدأ القراءة'}</div></div><div style="text-align:center;margin-top:8px"><button class="back" id="wmb"></button></div><div class="cap" id="model"></div>`;
+  <div class="mic-wrap"><button class="mic ${state == 'rec' ? 'rec' : ''}" id="mic"><svg viewBox="0 0 24 24">${state == 'rec' ? '<rect x="6" y="6" width="12" height="12" rx="2"/>' : '<path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.9V21h2v-3.1A7 7 0 0019 11h-2z"/>'}</svg></button><div class="cap" id="cap">${state == 'rec' ? 'بسمّع… اضغط للإنهاء' : 'اضغط على المايك وابدأ القراءة'}</div></div><div style="text-align:center;margin-top:8px"><button class="back" id="wmb"></button></div><div style="text-align:center;margin-top:8px"><div class="cap" style="margin-bottom:4px">مستوى التصحيح</div>${lvlBar("lvr")}</div><div class="cap" id="model"></div>`;
   $('#back').onclick = () => { stopStream(); stopAudio(); home(); };
   $('#listen').onclick = () => (S.audio ? stopAudio() : playAyahs());
   const pk = $('#peek'); if (pk) pk.onclick = () => { S.revealed = !S.revealed; paintLive(); };
   $('#mic').onclick = () => (state == 'rec' ? stopRec() : startRec());
-  const wmb = $('#wmb'); const wmPaint = () => { wmb.textContent = ls.get('wm', false) ? '⚡ وضع الكلمة الفورية: شغّال (اضغط للتبديل لوضع الجملة)' : '🗣 وضع الجملة (اضغط لتجرب الكلمة الفورية ⚡)'; }; wmPaint(); wmb.style.display = state == 'rec' ? 'none' : ''; wmb.onclick = () => { const on = !ls.get('wm', false); ls.set('wm', on); if (on) { ls.set('tj', true); ensureTajweed().catch(() => {}); } wmPaint(); };
+  lvlWire('lvr'); const wmb = $('#wmb'); const wmPaint = () => { wmb.textContent = ls.get('wm', false) ? '⚡ وضع الكلمة الفورية: شغّال (اضغط للتبديل لوضع الجملة)' : '🗣 وضع الجملة (اضغط لتجرب الكلمة الفورية ⚡)'; }; wmPaint(); wmb.style.display = state == 'rec' ? 'none' : ''; wmb.onclick = () => { const on = !ls.get('wm', false); ls.set('wm', on); if (on) { ls.set('tj', true); ensureTajweed().catch(() => {}); } wmPaint(); };
   paintModel(); if (S.model.state !== 'ready') ensureModel().catch(() => {});
 }
 
@@ -187,7 +193,7 @@ function pushSegment(pcm) {
       if (pcmTj && consumed) {
         const words = win.slice(0, consumed).map((f, k) => ({ id: f.ai + ':' + f.wi, k: S.curSurah + ':' + S.ayahs[f.ai].n, w: f.wi, n: S.ayahs[f.ai].w.length }));
         L.tjPend = (L.tjPend || 0) + 1;
-        L.tjQueue = (L.tjQueue || Promise.resolve()).then(() => S.tjAsr(pcmTj, words)).then(r => { console.log('[tj]', r.per, JSON.stringify(r.dbg), JSON.stringify(r.notes)); Object.entries(r.notes || {}).forEach(([id, n]) => { const [ai, wi] = id.split(':').map(Number); const m = L.marks[ai][wi]; if (m) { m.tj = n; n.forEach(x => feedAdd('tj', `🎧 «${S.ayahs[ai].w[wi].t}»: ${x.text}`)); } }); if (r.skipped) L.tjSkipped = (L.tjSkipped || 0) + 1; }).catch(e => console.error(e)).finally(() => { L.tjPend--; paintLive(); });
+        L.tjQueue = (L.tjQueue || Promise.resolve()).then(() => S.tjAsr(pcmTj, words)).then(r => { console.log('[tj]', r.per, JSON.stringify(r.dbg), JSON.stringify(r.notes)); Object.entries(r.notes || {}).forEach(([id, n0]) => { const n = tjFilter(n0); if (!n.length) return; const [ai, wi] = id.split(':').map(Number); const m = L.marks[ai][wi]; if (m) { m.tj = n; n.forEach(x => feedAdd('tj', `🎧 «${S.ayahs[ai].w[wi].t}»: ${x.text}`)); } }); if (r.skipped) L.tjSkipped = (L.tjSkipped || 0) + 1; }).catch(e => console.error(e)).finally(() => { L.tjPend--; paintLive(); });
       }
       L.pos += consumed;
     } catch (e) { console.error(e); } finally { L.pending--; paintLive(); paintStatus(); }
@@ -244,7 +250,7 @@ async function startRec() {
         console.log('[wm]', Math.round(performance.now() - t0) + 'ms', 'win', (wl / rate).toFixed(1) + 's', 'commit', r.committed, JSON.stringify(r.dbg));
         r.res.forEach((x) => { const [ai, wi] = x.id.split(':').map(Number); const st = x.err <= 0.34 ? 'ok' : x.err >= 0.8 ? 'missing' : 'wrong'; const m = { st }; L.marks[ai][wi] = m; const tx = S.ayahs[ai].w[wi].t;
           if (st === 'wrong') feedAdd('bad', `✖ غلط في «${tx}»`); else if (st === 'missing') feedAdd('warn', `⚠️ فاتتك «${tx}»`);
-          const n = (r.notes || {})[x.id]; if (n && n.length) { m.tj = n; n.forEach(q => feedAdd('tj', `🎧 «${tx}»: ${q.text}`)); } });
+          const n = tjFilter((r.notes || {})[x.id] || []); if (n.length) { m.tj = n; n.forEach(q => feedAdd('tj', `🎧 «${tx}»: ${q.text}`)); } });
         if (!final && !ff) {
           let run = null; for (let k = 0; k < r.res.length; k++) { if (r.res[k].err >= 0.8) { if (!run) run = [k, k]; else run[1] = k; } else if (run && run[1] > run[0]) break; else run = null; }
           if (run && run[1] > run[0]) {
@@ -450,6 +456,7 @@ async function settingsScreen() {
   const rt = ls.get('remind', ''), rec = ls.get('reciter', 'Alafasy_128kbps');
   app.innerHTML = `<div class="top"><div class="brand">إعدادات</div><span></span></div>
   <div class="card"><div class="toggle"><span>وضع الأطفال (واجهة أكبر ونجوم)</span><div class="sw ${S.kids() ? 'on' : ''}" id="kd"></div></div></div>
+  <div class="card"><b>مستوى التصحيح</b>${lvlBar("lvs")}</div>
   <div class="card"><div class="toggle"><span>وضع الكلمة الفورية (تصحيح كل كلمة وانت بتقرأ، تجريبي)</span><div class="sw ${ls.get('wm', false) ? 'on' : ''}" id="wmt"></div></div></div>
   <div class="card"><div class="toggle"><span>كشف التجويد من صوتك (تحميل حوالي ١٢٠ ميجا مرة واحدة)</span><div class="sw ${tjOn() ? 'on' : ''}" id="tjt"></div></div></div>
   <div class="card"><label class="lbl">صوت القارئ للاستماع</label><select id="rc">${Object.entries(RECITERS).map(([k, v]) => `<option value="${k}" ${k == rec ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -457,7 +464,7 @@ async function settingsScreen() {
   <button class="btn" id="ics">أضف التذكير لتقويم الموبايل</button><button class="btn ghost" id="ntf">فعّل تنبيه المتصفح</button><div class="disc" style="text-align:right">تذكير التقويم هو الأضمن: بيرن حتى والتطبيق مقفول. تنبيه المتصفح بيشتغل بس والتطبيق مفتوح، ومعاه بانر تذكير في الرئيسية.</div></div>
   <div class="card"><button class="btn ghost" id="abt" style="margin:0 0 10px">عن التطبيق والتنبيه المهم</button><button class="btn ghost" id="clr" style="margin:0">مسح كل البيانات من الموبايل</button></div>${navHTML('settings')}`; navWire();
   $('#kd').onclick = () => { ls.set('kids', !S.kids()); document.body.classList.toggle('kids', S.kids()); $('#kd').classList.toggle('on', S.kids()); };
-  $('#wmt').onclick = () => { const on = !ls.get('wm', false); ls.set('wm', on); if (on) { ls.set('tj', true); $('#tjt').classList.add('on'); ensureTajweed().catch(() => {}); } $('#wmt').classList.toggle('on', on); };
+  lvlWire('lvs'); $('#wmt').onclick = () => { const on = !ls.get('wm', false); ls.set('wm', on); if (on) { ls.set('tj', true); $('#tjt').classList.add('on'); ensureTajweed().catch(() => {}); } $('#wmt').classList.toggle('on', on); };
   $('#tjt').onclick = () => { ls.set('tj', !tjOn()); $('#tjt').classList.toggle('on', tjOn()); if (tjOn() && S.model.state === 'ready') ensureTajweed().catch(() => {}); };
   $('#abt').onclick = () => aboutScreen(false);
   $('#rc').onchange = (e) => ls.set('reciter', e.target.value);

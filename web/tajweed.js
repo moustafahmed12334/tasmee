@@ -60,7 +60,7 @@ async function run(m) {
   if (!E.length) return { notes: {}, per: null };
   const { st, dist } = alignPh(E, H); const per = dist / E.length;
   const notes = {};
-  if (per <= 0.55) st.forEach((s, q) => {
+  if (per <= (m.lvl === 3 ? 0.7 : 0.55)) st.forEach((s, q) => {
     if (s.s === 0) return; const mt = meta[q]; const tok = ID2TOK[E[q]] || '?'; const rules = (mt.v.tr[mt.i] || []);
     const arr = notes[mt.wid] || (notes[mt.wid] = []); let n;
     const madd = rules.find(r => /Madd/i.test(r.t));
@@ -118,7 +118,7 @@ async function stream(m) {
   if (m.final) n = Math.max(0, res.length - c); else for (let k = c; k < res.length; k++) { const nx = wordsOf[k + 1]; if (!nx) break; let mt = 0; for (let q = nx.a; q < Math.min(nx.b, end); q++) if (st[q].s === 0) mt++; if (mt >= 2) n = k + 1 - c; else break; }
   let cutFrame = 0; const ci = c + n - 2; if (n && ci >= 0 && res[ci].endFrame >= 0) cutFrame = res[ci].endFrame + 2;
   const notes = {};
-  for (let k = c; k < c + n; k++) { const r = res[k]; if (r.err > 0 && r.err <= 0.5) for (let q = r.a; q < r.b; q++) { if (st[q].s === 0) continue; const nn = mkNote(st[q], ID2TOK[E[q]] || '?', meta[q]); const arr = notes[r.id] || (notes[r.id] = []); if (!arr.some(a => a.text === nn.text)) arr.push(nn); } }
+  for (let k = c; k < c + n; k++) { const r = res[k]; if (r.err > 0 && r.err <= (m.lvl === 3 ? 0.7 : 0.5)) for (let q = r.a; q < r.b; q++) { if (st[q].s === 0) continue; const nn = mkNote(st[q], ID2TOK[E[q]] || '?', meta[q]); const arr = notes[r.id] || (notes[r.id] = []); if (!arr.some(a => a.text === nn.text)) arr.push(nn); } }
   return { dbg: [E.length, H.length, end, H.map(h => ID2TOK[h] || '?').join(''), E.slice(0, 24).map(h => ID2TOK[h] || '?').join(''), res.map(r => r.err.toFixed(2) + '/' + r.endFrame).join(' ')], res: res.slice(c, c + n).map(r => ({ id: r.id, err: +r.err.toFixed(2) })), committed: n, cutFrame, T, notes, nh: H.length };
 }
 
