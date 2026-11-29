@@ -144,6 +144,7 @@ public class MainActivity extends Activity {
     setContentView(wv);
     WebSettings s = wv.getSettings();
     s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
+    wv.addJavascriptInterface(new Object() { @android.webkit.JavascriptInterface public void redownload() { runOnUiThread(() -> { delTree(packDir); recreate(); }); } }, "TasmeeNative");
     s.setMediaPlaybackRequiresUserGesture(false);
     s.setAllowFileAccess(false); s.setSupportMultipleWindows(true);
     s.setJavaScriptCanOpenWindowsAutomatically(true);

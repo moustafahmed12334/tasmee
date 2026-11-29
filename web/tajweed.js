@@ -18,9 +18,14 @@ async function fetchCached(url, onp) {
 async function init(m) {
   const parts = m.parts; const bufs = [];
   for (let i = 0; i < parts.length; i++) bufs.push(new Uint8Array(await fetchCached(parts[i], (g, t) => self.postMessage({ type: 'progress', pct: Math.min(99, Math.round(100 * (i + (t ? g / t : 0.5)) / parts.length)) }))));
-  const total = bufs.reduce((a, b) => a + b.length, 0); const all = new Uint8Array(total); let o = 0; for (const b of bufs) { all.set(b, o); o += b.length; }
+  const total = bufs.reduce((a, b) => a + b.length, 0); let all = new Uint8Array(total); let o = 0; for (let i = 0; i < bufs.length; i++) { all.set(bufs[i], o); o += bufs[i].length; bufs[i] = null; }
   bufs.length = 0;
-  sess = await ort.InferenceSession.create(all.buffer, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+  // low-memory first (phones): no extra optimised graph copy, no arena; fall back to the old settings only if that fails
+  const tries = [{ executionProviders: ['wasm'], graphOptimizationLevel: 'disabled', enableCpuMemArena: false, enableMemPattern: false }, { executionProviders: ['wasm'], graphOptimizationLevel: 'basic', enableCpuMemArena: false, enableMemPattern: false }];
+  let lastErr = null;
+  for (const opt of tries) { try { sess = await ort.InferenceSession.create(all, opt); lastErr = null; break; } catch (e) { lastErr = e; sess = null; } }
+  all = null;
+  if (lastErr) { const x = lastErr; throw new Error('ORT:' + (typeof x === 'number' ? x : (x && x.message) || x)); }
   const rb = await fetchCached(m.ref); REF = JSON.parse(new TextDecoder().decode(await new Response(new Blob([rb]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
   const vocab = await (await fetch(m.vocab)).json(); ID2TOK = {}; for (const [k, v] of Object.entries(vocab.phonemes)) ID2TOK[v] = k;
   self.postMessage({ type: 'ready' });
@@ -166,5 +171,5 @@ async function resync(m) {
 self.onmessage = async (e) => {
   const m = e.data;
   try { if (m.type === 'init') await init(m); else if (m.type === 'resync') { const r = await resync(m); self.postMessage({ type: 'result', id: m.id, ...r }); } else if (m.type === 'stream') { const r = await stream(m); self.postMessage({ type: 'result', id: m.id, ...r }); } else if (m.type === 'run') { const r = await run(m); self.postMessage({ type: 'result', id: m.id, ...r }); } }
-  catch (err) { self.postMessage({ type: 'error', id: m.id, message: String(err && err.message || err) }); }
+  catch (err) { self.postMessage({ type: 'error', id: m.id, message: String(typeof err === 'number' ? 'ORT:' + err : (err && err.message) || err) }); }
 };

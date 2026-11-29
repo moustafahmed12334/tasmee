@@ -74,11 +74,17 @@ async function ensureTajweed() {
   return S.tjP;
 }
 const tjOn = () => ls.get('tj', true);
+function tjErrText(m) {
+  m = String(m || '');
+  if (/missing/.test(m)) return 'ملف نموذج التجويد ناقص على الموبايل (' + m.replace('missing ', '').replace(/^.*\//, '') + '). لازم يتحمّل تاني.';
+  if (/^ORT:\d+$|^\d+$|memory|alloc|abort|OOM/i.test(m)) return 'نموذج التجويد اتحمّل بس الموبايل ماقدرش يشغّله (غالبًا الذاكرة مش كفاية). التصحيح بالكلمات شغّال عادي من غيره. كود: ' + m;
+  return 'نموذج التجويد مش شغال: ' + m;
+}
 function paintModel() {
   const el = $('#model'); if (!el) return; const m = S.model;
   el.innerHTML = m.state === 'ready' ? '<span style="color:var(--ok)">✓ النموذج جاهز</span>' : m.state === 'loading' ? `جاري تحميل نموذج التصحيح (مرة واحدة فقط)… ${A2(m.pct)}٪<div class="prog"><i style="width:${m.pct}%"></i></div>` : m.state === 'error' ? `<span style="color:var(--bad)">فشل تحميل النموذج: ${m.msg}</span> <button class="back" id="retryModel">إعادة المحاولة</button>` : '';
   const r = $('#retryModel'); if (r) r.onclick = () => { S.model.state = 'idle'; ensureModel(); };
-  if (tjOn() && m.state === 'ready') { const t = S.tj; el.innerHTML += t.state === 'ready' ? '<br><span style="color:var(--ok)">✓ كشف التجويد من صوتك جاهز</span>' : t.state === 'loading' ? `<br>جاري تحميل نموذج التجويد (حوالي ١٢٠ ميجا، مرة واحدة)… ${A2(t.pct)}٪<div class="prog"><i style="width:${t.pct}%"></i></div>` : t.state === 'error' ? `<br><span style="color:var(--warn)">نموذج التجويد مش شغال: ${t.msg}</span>` : ''; }
+  if (tjOn() && m.state === 'ready') { const t = S.tj; el.innerHTML += t.state === 'ready' ? '<br><span style="color:var(--ok)">✓ كشف التجويد من صوتك جاهز</span>' : t.state === 'loading' ? `<br>جاري تحميل نموذج التجويد (حوالي ١٢٠ ميجا، مرة واحدة)… ${A2(t.pct)}٪<div class="prog"><i style="width:${t.pct}%"></i></div>` : t.state === 'error' ? `<br><span style="color:var(--warn)">${tjErrText(t.msg)}</span> <button class="back" id="retryTj">إعادة المحاولة</button>${/missing/.test(String(t.msg)) && window.TasmeeNative ? ' <button class="back" id="redlTj">حمّل النماذج من الأول</button>' : ''}` : ''; const rt = $('#retryTj'); if (rt) rt.onclick = () => { S.tj = { state: 'idle', pct: 0 }; S.tjP = null; ensureTajweed().catch(() => {}); paintModel(); }; const rd = $('#redlTj'); if (rd) rd.onclick = () => { try { window.TasmeeNative.redownload(); } catch {} }; }
 }
 
 // ---------- home ----------
@@ -185,8 +191,8 @@ function pushSegment(pcm) {
         }
       }
       const { marks, consumed } = al;
-      { let run = null; for (let k = 0; k < marks.length; k++) { if (marks[k].st === 'missing') { if (!run) run = [k, k]; else run[1] = k; } else if (run && run[1] > run[0]) break; else run = null; }
-        if (run && run[1] > run[0]) { const ch = await askJump('skip', skipMsg(base + run[0], base + run[1] + 1), false); if (ch === 'back') return; } }
+      { const run = skipRun(marks.map(x => x.st === 'missing'), base);
+        if (run) { const ch = await askJump('skip', skipMsg(base + run[0], base + run[1] + 1), false); if (ch === 'back') return; } }
       const win = L.flat.slice(base, base + Math.max(12, hw.length * 2 + 6));
       marks.forEach((m, k) => { const f = win[k]; L.marks[f.ai][f.wi] = m; });
       marks.forEach((m, k) => { const f = win[k]; if (m.st === 'wrong') feedAdd('bad', `✖ غلط في «${S.ayahs[f.ai].w[f.wi].t}»${m.heard ? ` — سمعتك «${m.heard}»` : ''}`); else if (m.st === 'missing') feedAdd('warn', `⚠️ فاتتك «${S.ayahs[f.ai].w[f.wi].t}»`); });
@@ -210,6 +216,17 @@ function skipMsg(from, to) {
   return out.join('، ');
 }
 function backMsg(to) { const f = S.live.flat[to]; return `رجعت لورا لـ «${f.t}» (آية ${A2(S.ayahs[f.ai].n)})`; }
+// first run of missing words that is a real skip: 2+ words in a row, OR one word that is a whole ayah by itself
+function skipRun(miss, base) {
+  const L = S.live; let run = null;
+  for (let k = 0; k < miss.length; k++) {
+    if (miss[k]) { if (!run) run = [k, k]; else run[1] = k; }
+    else if (run) { if (run[1] > run[0] || oneWordAyah(base + run[0])) return run; run = null; }
+  }
+  if (run && (run[1] > run[0] || oneWordAyah(base + run[0]))) return run;
+  return null;
+}
+function oneWordAyah(i) { const f = S.live.flat[i]; return !!f && S.ayahs[f.ai].w.length === 1; }
 function askJump(kind, msg, keepBuf) {
   return new Promise((res) => {
     const L = S.live; L.paused = true; if (S.rec) { S.rec.paused = true; try { S.rec.mr && S.rec.mr.state === 'recording' && S.rec.mr.pause(); } catch {} }
@@ -252,8 +269,8 @@ async function startRec() {
           if (st === 'wrong') feedAdd('bad', `✖ غلط في «${tx}»`); else if (st === 'missing') feedAdd('warn', `⚠️ فاتتك «${tx}»`);
           const n = tjFilter((r.notes || {})[x.id] || []); if (n.length) { m.tj = n; n.forEach(q => feedAdd('tj', `🎧 «${tx}»: ${q.text}`)); } });
         if (!final && !ff) {
-          let run = null; for (let k = 0; k < r.res.length; k++) { if (r.res[k].err >= 0.8) { if (!run) run = [k, k]; else run[1] = k; } else if (run && run[1] > run[0]) break; else run = null; }
-          if (run && run[1] > run[0]) {
+          const run = skipRun(r.res.map(x => x.err >= 0.8), L.pos);
+          if (run) {
             const from = L.pos + run[0], to = L.pos + run[1] + 1;
             const ch = await askJump('skip', skipMsg(from, to), true);
             if (ch === 'back') { for (let k = from; k < L.pos + r.committed; k++) { const f = L.flat[k]; L.marks[f.ai][f.wi] = null; } L.pos = from; L.noctx = true; L.stuck = 0; paintLive(); return; }
