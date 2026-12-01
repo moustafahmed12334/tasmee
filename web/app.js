@@ -211,8 +211,8 @@ function pageCard(mode) {
     : `<div class="page-ft"><button id="pvp" aria-label="الصفحة السابقة">›</button><span class="pg">${A2(S.pageNum)}</span><button id="pvn" aria-label="الصفحة التالية">‹</button></div>`}
   </div>`;
 }
-const LEG = [['غُنّة', 'var(--ghunna)'], ['إخفاء', 'var(--ikhfa)'], ['إقلاب', 'var(--iqlab)'], ['إدغام', 'var(--idgham)'], ['قلقلة', 'var(--qalq)'], ['مد', 'var(--madd)'], ['ما لا ينطق', 'var(--silent)'], ['تفخيم / ترقيق', 'var(--gold)']];
-function legendHTML() { return `<div class="legend">${LEG.map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`; }
+const LEG = [['غُنّة', 'var(--ghunna)'], ['إخفاء', 'var(--ikhfa)'], ['إدغام', 'var(--idgham)'], ['إقلاب', 'var(--iqlab)'], ['قلقلة', 'var(--qalq)'], ['مد', 'var(--madd)'], ['ما لا ينطق', 'var(--silent)'], ['تفخيم / ترقيق', '#f0cc60,#6cb4e4']];
+function legendHTML() { return `<div class="legend">${LEG.map(([t, c]) => `<span>${t}${c.split(',').map(x => `<i style="background:${x}"></i>`).join('')}</span>`).join('')}</div>`; }
 function navHTML(active) {
   const t = [['hifz', 'حفظ', IC.bookmark], ['mushaf', 'مصحف', IC.book], ['mash', 'مشايخ', IC.people]];
   return `<nav class="nav">${t.map(([k, l, i]) => `<button data-go="${k}" class="${k === active ? 'on' : ''}">${i}<span>${l}</span></button>`).join('')}</nav>`;
@@ -268,6 +268,7 @@ function mushafScreen() {
   app.innerHTML = `<div class="scr mushaf">
   ${mushafBar()}
   ${pageCard('read')}
+  ${legendHTML()}
   <div class="microw"><button class="mic" id="mic" aria-label="ابدأ التسميع">${IC.mic}</button><button class="lvlchip" id="lvl">${LVLN[LVL()]}</button></div>
   <div class="cap" id="mstat" data-quiet="1"></div>
   ${navHTML('mushaf')}

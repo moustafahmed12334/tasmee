@@ -8,7 +8,7 @@
 --gold:#d9b970;--gold2:#efd79a;--gold3:#a98a45;
 --ink:#f5eeda;--mut:#8ba398;--ivory:#e9dfc6;
 --ok:#6ee39a;--warn:#f0b34a;
---madd:#e0685c;--qalq:#58b8e8;--ghunna:#6ee39a;--ikhfa:#f0a24a;--idgham:#b98cf0;--iqlab:#e070c8;--silent:#93a79c;
+--madd:#e44848;--qalq:#54ccc0;--ghunna:#3cb46c;--ikhfa:#f09048;--idgham:#d8549c;--iqlab:#a86cd8;--silent:#93a79c;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,system-ui,sans-serif}
@@ -219,6 +219,8 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .scr.mushaf .page-ft .pg{min-width:22px;font-size:12px}
 .scr.mushaf .legend{margin-top:5px;height:25px;flex:none;padding:0 6px;gap:0 5px;font-size:8.5px;border-radius:12px;align-items:center}
 .scr.mushaf .legend i{width:4px;height:4px}
+.scr.mushaf .legend span{gap:3px}
+.scr.mushaf .legend span+span{border-inline-start:1px solid rgba(255,255,255,.10);padding-inline-start:6px}
 .scr.mushaf .microw{margin-top:4px;height:37px;flex:none;gap:11px;padding:0}
 .scr.mushaf .mic{width:37px;height:37px;box-shadow:0 0 0 4px rgba(217,185,112,.07),0 4px 16px rgba(0,0,0,.35)}
 .scr.mushaf .mic svg{width:20px;height:20px}
