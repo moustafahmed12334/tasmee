@@ -186,7 +186,7 @@ function ayahHTML(marks, cursor) {
   };
   const hasLn = S.ayahs.some(a => a.w.some(w => w.ln));
   if (!hasLn) {
-    return S.ayahs.map((a, ai) => `<span class="ay">${a.w.map((w, wi) => word(a, ai, w, wi)).join(' ')}<span class="num">${A2(a.n)}</span></span>`).join(' ');
+    return S.ayahs.map((a, ai) => `<span class="ay">${a.w.map((w, wi) => word(a, ai, w, wi)).join(' ')}<span class="num"><i></i><u>${A2(a.n)}</u></span></span>`).join(' ');
   }
   // real mushaf line boundaries: one .qline per printed line
   const lines = []; let buf = []; let ln = null;
@@ -197,7 +197,7 @@ function ayahHTML(marks, cursor) {
       if (w.ln) ln = w.ln;
       buf.push(word(a, ai, w, wi));
     });
-    buf.push(`<span class="num">${A2(a.n)}</span>`);
+    buf.push(`<span class="num"><i></i><u>${A2(a.n)}</u></span>`);
   });
   flush();
   return lines.map(l => `<div class="qline">${l.join(' ')}</div>`).join('');
@@ -379,9 +379,9 @@ function fitLines() {
   if (avail > 0) {
     const rows = q.querySelectorAll('.qline').length || 15;
     const fs = parseFloat(getComputedStyle(q).fontSize) || 19;
-    // 0.9764 is the r8 proportion: 15 lines x 30.33px inside 466px of card at 364x765
-    const lh = fs * 1.60;
-    q.style.setProperty('--qlh', lh.toFixed(2) + 'px');
+    // fill the card: pitch = available height / printed lines, clamped so lines never collide
+    const fit = avail / rows;
+    q.style.setProperty('--qlh', Math.max(fs * 1.25, Math.min(fs * 2.9, fit)).toFixed(2) + 'px');
     // the first pass can run before the card has its final height: measure once more after layout settles
     if (!q.dataset.lhfix) { q.dataset.lhfix = '1'; setTimeout(() => { q.dataset.lhfix = ''; if (document.getElementById('qt')) fitLines(); }, 280); }
   }
@@ -588,7 +588,7 @@ function recPct() {
 }
 function recScreen() {
   const rec = !!S.rec;
-  app.innerHTML = `<div class="scr mushaf">
+  app.innerHTML = `<div class="scr mushaf rec">
   ${mushafBar()}
   ${pageCard('rec')}
   <div class="feed" id="feed" style="min-height:0"></div>
@@ -735,7 +735,14 @@ function mashScreen() {
   document.getElementById('next').onclick = () => { S.msh.i = Math.min(S.ayahs.length - 1, S.msh.i + 1); mashScreen(); };
   document.getElementById('rate').onclick = () => { const r = [1, 1.5, 1.25, 0.75]; const cur = S.player ? S.player.rate : 1; const nx = r[(r.indexOf(cur) + 1) % r.length]; if (S.audio) S.audio.playbackRate = nx; if (S.player) S.player.rate = nx; document.getElementById('rate').textContent = A2(String(nx)) + '×'; };
   document.querySelectorAll('.rrow').forEach(r => r.onclick = () => { S.mshRec = r.dataset.k; ls.set('reciter', S.mshRec); mashScreen(); });
-  paintPlayer();
+  paintPlayer(); preloadDur(a);
+}
+function preloadDur(a) {
+  if (S.player && S.player.playing) return;
+  const url = `https://everyayah.com/data/${S.mshRec}/${pad3(a.s)}${pad3(a.n)}.mp3`;
+  const au = new Audio(url); au.preload = 'metadata';
+  au.onloadedmetadata = () => { const c = document.getElementById('tdur'); if (c && !(S.player && S.player.d)) c.textContent = mmss(au.duration); };
+  au.onerror = () => { const c = document.getElementById('tdur'); if (c) c.textContent = '—'; };
 }
 function mashPlay() {
   const a = S.ayahs[S.msh.i]; if (!a) return;
