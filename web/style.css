@@ -192,3 +192,30 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .fi.tj{background:rgba(88,184,232,.10);color:#8fd0f0}
 .tiny{font-size:11px;color:var(--mut);text-align:center;line-height:1.7}
 .qml{font-size:16px;line-height:2;text-align:center;color:var(--ivory)}
+
+/* ===== mushaf screen: geometry measured from the approved r8 mockup (1080x2340 = 364x789 css, status bar 24) ===== */
+.scr.mushaf{margin:calc(-1*(env(safe-area-inset-top) + 10px)) -12px calc(-1*(env(safe-area-inset-bottom) + 10px));height:100dvh;padding:0 14.8px 22px;gap:0;overflow-y:auto}
+.scr.mushaf .bar{display:block;flex:none;height:46px;padding:5px 0 0;gap:0}
+.scr.mushaf .bar .row1{display:flex;justify-content:flex-end;height:19.5px}
+.scr.mushaf .bar .tools{display:flex;align-items:center;justify-content:flex-end;gap:6.5px;margin-top:2px;margin-inline-end:0}
+.scr.mushaf .ibtn{width:19.5px;height:19.5px}
+.scr.mushaf .ibtn svg{width:11px;height:11px;stroke-width:1.8}
+.scr.mushaf .pill{height:19.5px;padding:0 7px;font-size:9.5px}
+.scr.mushaf .fsize{width:11px;font-size:9.5px}
+.scr.mushaf .page{margin-top:8px;flex:1 1 auto;min-height:0;padding:6px 8px 4px;gap:0;border-radius:18px}
+.scr.mushaf .page-hd{height:26px;padding:0 5px;font-size:8.5px;border-bottom:0}
+.scr.mushaf .page-hd .sn{font-size:13px}
+.scr.mushaf .page-hd .orn{font-size:10px}
+.scr.mushaf .qtext{flex:1 1 auto;min-height:0;padding:7px 0 0;line-height:30.33px}
+.scr.mushaf .page-ft{height:40px;padding:0;gap:24px;font-size:12px;border-top:0}
+.scr.mushaf .page-ft button{font-size:16px;padding:0 4px}
+.scr.mushaf .page-ft .pg{min-width:22px;font-size:12px}
+.scr.mushaf .legend{margin-top:5px;height:25px;flex:none;padding:0 6px;gap:0 5px;font-size:8.5px;border-radius:12px;align-items:center}
+.scr.mushaf .legend i{width:4px;height:4px}
+.scr.mushaf .microw{margin-top:4px;height:37px;flex:none;gap:11px;padding:0}
+.scr.mushaf .mic{width:37px;height:37px;box-shadow:0 0 0 4px rgba(217,185,112,.07),0 4px 16px rgba(0,0,0,.35)}
+.scr.mushaf .mic svg{width:20px;height:20px}
+.scr.mushaf .lvlchip{height:21px;padding:0 11px;font-size:11px;display:grid;place-items:center;line-height:1}
+.scr.mushaf .nav{margin-top:4px;height:60px;flex:none;padding:3px;border-radius:16px}
+.scr.mushaf .nav button{padding:3px 2px;gap:1px;font-size:9.5px;border-radius:13px}
+.scr.mushaf .nav button svg{width:15px;height:15px}

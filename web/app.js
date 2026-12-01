@@ -47,7 +47,7 @@ const LVLN = { 1: 'متساهل', 2: 'عادي', 3: 'متشدد' };
 const LVLD = { 1: 'الكلمات بس: غلط أو ناقصة أو قفز، من غير ملاحظات نطق', 2: 'الكلمات + حرف اتنطق غلط أو ناقص + مد ناقص أو متغيّر', 3: 'كل ملاحظات النطق اللي التطبيق يقدر يكتشفها (حروف، حركات، حروف المد وأماكن القلقلة) بحساسية أعلى، وفيه احتمال تنبيهات غلط. مش بيقيس طول المد ولا الغنة' };
 const tjFilter = (n) => { const l = LVL(); if (l === 1) return []; if (l === 3) return n; return n.filter(x => x.kind === 'letter' || x.kind === 'madd'); };
 const FS = [26, 28, 30, 32, 35];
-const MUSHAF_K = 0.5;
+const MUSHAF_K = 0.63;
 const fsIdx = () => Math.max(0, FS.indexOf(S.font) < 0 ? 2 : FS.indexOf(S.font));
 
 // ---------- data ----------
@@ -215,7 +215,7 @@ function navHTML(active) {
 function navWire() { document.querySelectorAll('.nav button').forEach(b => b.onclick = () => { stopAudio(); go(b.dataset.go); }); }
 function mushafBar() {
   return `<div class="bar">
-  <button class="ibtn" id="fihris" aria-label="الفهرس">${IC.back}</button>
+  <div class="row1"><button class="ibtn" id="fihris" aria-label="الفهرس">${IC.back}</button></div>
   <div class="tools">
     <button class="pill ${tjOn() ? '' : 'off'}" id="tjb">تجويد</button>
     <button class="ibtn ${S.night ? 'on' : ''}" id="night" aria-label="وضع ليلي">${IC.moon}</button>
@@ -247,10 +247,10 @@ async function openPage(n, opt = {}) {
   n = Math.max(1, Math.min(604, n));
   if (n === S.pageNum && S.page && !opt.force) { mushafScreen(); return; }
   stopAudio();
-  app.innerHTML = `<div class="scr">${mushafBar()}<div class="page"><div class="cap" style="margin:auto">جاري فتح صفحة ${A2(n)}…</div></div></div>`;
+  app.innerHTML = `<div class="scr mushaf">${mushafBar()}<div class="page"><div class="cap" style="margin:auto">جاري فتح صفحة ${A2(n)}…</div></div></div>`;
   barWire();
   let d; try { [d] = await Promise.all([loadPage(n), loadMeta()]); } catch (e) {
-    app.innerHTML = `<div class="scr">${mushafBar()}<div class="card"><div class="cap">${e.message}</div><button class="btn" id="rt" style="margin-top:10px">حاول تاني</button></div>${navHTML('mushaf')}</div>`;
+    app.innerHTML = `<div class="scr mushaf">${mushafBar()}<div class="card"><div class="cap">${e.message}</div><button class="btn" id="rt" style="margin-top:10px">حاول تاني</button></div>${navHTML('mushaf')}</div>`;
     barWire(); navWire(); document.getElementById('rt').onclick = () => openPage(n, { force: true }); return;
   }
   S.page = d; S.pageNum = n; S.ayahs = d.ayahs; S.curSurah = d.surahs[0]; S.revealed = true; S.full = false;
@@ -260,7 +260,7 @@ async function openPage(n, opt = {}) {
 }
 function mushafScreen() {
   if (!S.page) { openPage(S.pageNum, { force: true }); return; }
-  app.innerHTML = `<div class="scr">
+  app.innerHTML = `<div class="scr mushaf">
   ${mushafBar()}
   ${pageCard('read')}
   ${legendHTML()}
@@ -335,7 +335,12 @@ function fitLines() {
   const base = Math.max(12, Math.round(S.font * MUSHAF_K));
   q.style.setProperty('--qfs', base + 'px');
   let minR = 1;
-  q.querySelectorAll('.qline').forEach(l => { if (l.scrollWidth > l.clientWidth && l.clientWidth > 0) minR = Math.min(minR, l.clientWidth / l.scrollWidth); });
+  const cw = q.clientWidth;
+  if (cw > 0) q.querySelectorAll('.qline').forEach(l => {
+    const pw = l.style.width; l.style.width = 'max-content';
+    const w = l.getBoundingClientRect().width; l.style.width = pw;
+    if (w > cw + 0.5) minR = Math.min(minR, cw / w);
+  });
   if (minR < 1) q.style.setProperty('--qfs', Math.max(12, Math.floor(base * minR)) + 'px');
   // the webfont is wider than the fallback: measure again once it is really loaded
   if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
@@ -536,7 +541,7 @@ function recPct() {
 }
 function recScreen() {
   const rec = !!S.rec;
-  app.innerHTML = `<div class="scr">
+  app.innerHTML = `<div class="scr mushaf">
   ${mushafBar()}
   ${pageCard('rec')}
   <div class="feed" id="feed" style="min-height:20px"></div>
