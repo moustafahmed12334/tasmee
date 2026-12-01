@@ -221,3 +221,11 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .scr.mushaf .nav{margin-top:4px;height:60px;flex:none;padding:3px;border-radius:16px}
 .scr.mushaf .nav button{padding:3px 2px;gap:1px;font-size:9.5px;border-radius:13px}
 .scr.mushaf .nav button svg{width:15px;height:15px}
+.scr.mushaf .mic{background:radial-gradient(circle at 50% 34%,rgba(217,185,112,.13),rgba(217,185,112,.03) 72%);border:1px solid rgba(217,185,112,.55);box-shadow:0 0 0 5px rgba(217,185,112,.045),0 0 18px rgba(217,185,112,.10)}
+.scr.mushaf .mic svg{fill:none;stroke:var(--gold2);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;width:18px;height:18px}
+.scr.mushaf .nav button.on{background:rgba(217,185,112,.13);box-shadow:0 0 0 1px rgba(217,185,112,.30) inset;color:var(--gold)}
+.scr.mushaf .nav button svg{stroke-width:1.2}
+.scr.mushaf .qtext .num{border-width:.7px}
+.scr.mushaf .nav button{font-weight:500;font-size:9px}
+.scr.mushaf .nav button.on{color:rgba(217,185,112,.88)}
+.scr.mushaf .mic svg{width:17px;height:17px}
