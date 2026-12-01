@@ -174,14 +174,14 @@ function paintModel() {
 }
 
 // ---------- view helpers ----------
-function ayahHTML(marks, cursor) {
+function ayahHTML(marks, cursor, plain) {
   let g = 0;
   const word = (a, ai, w, wi) => {
-    const m = marks && marks[ai][wi];
+    const m = plain ? null : (marks && marks[ai][wi]);
     const hid = !S.revealed && !m ? 'hidden-w' : '';
     const cur = cursor === g++ ? 'cur' : '';
     const tjn = m && m.tj && m.tj.length ? 'tjn' : '';
-    const tjw = tjWordClass(w);
+    const tjw = plain ? '' : tjWordClass(w);
     return `<span class="w ${m ? m.st : ''} ${hid} ${cur} ${tjn} ${tjw}">${esc(w.t)}</span>`;
   };
   const hasLn = S.ayahs.some(a => a.w.some(w => w.ln));
@@ -209,8 +209,8 @@ function pageCard(mode) {
   const pct = mode === 'rec' ? recPct() : 0;
   return `<div class="page">
   <div class="page-hd"><span>الجزء ${A2(S.page ? S.page.juz : 1)}</span><button class="sn" id="fihris" style="background:none;border:0;padding:0">${pageTitle()}</button><button class="orn" id="setg" aria-label="الإعدادات">✳</button></div>
-  <div class="qtext" id="qt" style="--qfs:${S.font}px">${ayahHTML(marks, cur)}</div>
-  ${mode === 'rec' ? `<div class="progline"><span>${A2(pct)}٪</span><span class="track"><i style="width:${pct}%"></i></span><span>الصفحة ${A2(S.pageNum)}</span></div>`
+  <div class="qtext" id="qt" style="--qfs:${S.font}px">${ayahHTML(marks, cur, mode === 'rec')}</div>
+  ${mode === 'rec' ? `<div class="progline" id="pl"><span class="pg">الصفحة ${A2(S.pageNum)}</span><span class="track"><i style="width:${pct}%"></i><b style="inset-inline-start:${pct}%"></b></span><span class="pc">${A2(pct)}٪</span></div>`
     : `<div class="page-ft"><button id="pvp" aria-label="الصفحة السابقة">›</button><span class="pg">${A2(S.pageNum)}</span><button id="pvn" aria-label="الصفحة التالية">‹</button></div>`}
   </div>`;
 }
@@ -355,12 +355,13 @@ function resetLive() {
 }
 function feedAdd(kind, html) { const L = S.live; if (!L) return; (L.feed = L.feed || []).push({ kind, html }); paintFeed(); if (kind === 'bad') { try { navigator.vibrate && navigator.vibrate(60); } catch {} } }
 function paintFeed() { const el = $('#feed'); if (!el || !S.live) return; const f = (S.live.feed || []).slice(-4); el.innerHTML = f.map(x => `<div class="fi ${x.kind}">${x.html}</div>`).join(''); }
-function paintLive() { const el = $('#qt'); if (el) el.innerHTML = ayahHTML(S.live.marks, S.live.pos); fitLines(); const c = el && el.querySelector('.cur'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const pl = $('#pl'); if (pl) pl.innerHTML = `<span>${A2(recPct())}٪</span><span class="track"><i style="width:${recPct()}%"></i></span><span>الصفحة ${A2(S.pageNum)}</span>`; }
+function paintLive() { const el = $('#qt'); if (el) el.innerHTML = ayahHTML(S.live.marks, S.live.pos); fitLines(); const c = el && el.querySelector('.cur'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const pl = $('#pl'); if (pl) pl.innerHTML = `<span class="pg">الصفحة ${A2(S.pageNum)}</span><span class="track"><i style="width:${recPct()}%"></i><b style="inset-inline-start:${recPct()}%"></b></span><span class="pc">${A2(recPct())}٪</span>`; }
 // shrink the page font just enough that the widest printed line fits the card
 function fitLines() {
   const q = document.getElementById('qt'); if (!q) return;
   // r8 proportion: the mushaf text sits at half the slider value (30 -> 15px), same line pitch as the mockup
-  const base = Math.max(12, Math.round(S.font * MUSHAF_K));
+  const recMode = !!document.querySelector('.scr.mushaf.rec');
+  const base = Math.max(12, Math.round(S.font * MUSHAF_K * (recMode ? 0.82 : 1)));
   q.style.setProperty('--qfs', base + 'px');
   let minR = 1;
   const cw = q.clientWidth;
@@ -381,7 +382,8 @@ function fitLines() {
     const fs = parseFloat(getComputedStyle(q).fontSize) || 19;
     // fill the card: pitch = available height / printed lines, clamped so lines never collide
     const fit = avail / rows;
-    q.style.setProperty('--qlh', Math.max(fs * 1.25, Math.min(fs * 2.9, fit)).toFixed(2) + 'px');
+    const cap = recMode ? 35 : fs * 2.9;
+    q.style.setProperty('--qlh', Math.max(fs * 1.25, Math.min(cap, fit)).toFixed(2) + 'px');
     // the first pass can run before the card has its final height: measure once more after layout settles
     if (!q.dataset.lhfix) { q.dataset.lhfix = '1'; setTimeout(() => { q.dataset.lhfix = ''; if (document.getElementById('qt')) fitLines(); }, 280); }
   }
@@ -595,7 +597,7 @@ function recScreen() {
   <div class="microw" style="justify-content:center;gap:30px">
     <button class="mic ${rec ? 'rec' : ''}" id="mic" aria-label="${rec ? 'إنهاء' : 'ابدأ'}">${IC.mic}</button>
     <button class="lvlchip" id="lvl">${LVLN[LVL()]}</button>
-    <button class="endpill ${rec ? 'on' : ''}" id="stop" ${rec ? '' : 'disabled'}>إنهاء<span class="dot"></span></button>
+    <button class="endpill ${rec ? 'on' : ''}" id="stop" ${rec ? '' : 'disabled'}>إنهاء<span class="sq"></span></button>
   </div>
   </div>`;
   barWire(); paintModel(); paintFeed(); fitLines();
@@ -898,7 +900,7 @@ if (/^#dbg=/.test(location.hash) && /^(localhost|127\.0\.0\.1)$/.test(location.h
         };
         return showResult();
       }
-      L.pos = 21; S.rec = { state: 'recording' }; S.t0 = Date.now(); recScreen(); paintLive(); return;
+      L.pos = Math.max(1, Math.round(L.flat.length * 0.82)); S.rec = { state: 'recording' }; S.t0 = Date.now(); recScreen(); paintLive(); return;
     }
     mushafScreen();
   })();

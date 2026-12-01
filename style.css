@@ -391,6 +391,31 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.mushaf .qtext .num i{position:absolute;inset:0;border:1px solid rgba(206,175,110,.95);border-radius:50%;background:rgba(217,185,112,.09)}
 .scr.mushaf .qtext .num u{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;line-height:1;text-decoration:none;font-family:Cairo,sans-serif;font-weight:700}
 /* التسميع: controls sit fully below the card */
-.scr.mushaf.rec .page{flex:1 1 auto;min-height:0;margin-bottom:50px}
-.scr.mushaf.rec .microw{height:auto;min-height:66px;flex:none;padding:0 2px 6px}
+.scr.mushaf.rec{flex:1 1 auto;min-height:0;padding-bottom:64px}
+.scr.mushaf.rec .page{flex:1 1 auto;min-height:0;margin-bottom:5px}
+.scr.mushaf.rec .microw{height:auto;min-height:60px;flex:none;padding:0 2px 0;margin-bottom:40px}
 .scr.mash .ptimes{font-size:12px;color:rgba(226,238,230,.72)}
+
+/* ---- التسميع, matched to r9-1 ---- */
+.scr.mushaf.rec .page-hd{border-bottom:1px solid rgba(216,186,116,.18);padding:0 5px 7px}
+.scr.mushaf.rec .page-hd .sn{font-size:11px;font-weight:600}
+.scr.mushaf.rec .page-hd .orn{font-size:9px}
+.scr.mushaf.rec .qtext .w{color:var(--ink)!important;background:none!important;box-shadow:none!important;outline:0!important}
+.scr.mushaf.rec .qtext .w.cur{color:#e0554e!important;background:none!important;box-shadow:none!important}
+.scr.mushaf.rec .qtext .num{color:var(--ink)}
+.scr.mushaf.rec .qtext .num i{background:none;border:1px solid rgba(206,175,110,.7)}
+.scr.mushaf.rec .qtext .num u{color:var(--ink);font-weight:400}
+.scr.mushaf.rec .progline{display:flex;align-items:center;gap:10px;padding-top:9px;border-top:0;font-size:10px}
+.scr.mushaf.rec .progline .pg{color:rgba(226,238,230,.62)}
+.scr.mushaf.rec .progline .pc{color:var(--gold2)}
+.scr.mushaf.rec .progline .track{position:relative;flex:1;height:3px;border-radius:99px;background:rgba(217,185,112,.16);overflow:visible}
+.scr.mushaf.rec .progline .track i{position:absolute;inset-block:0;inset-inline-start:0;height:3px;border-radius:99px;background:linear-gradient(270deg,var(--gold3),var(--gold2))}
+.scr.mushaf.rec .progline .track b{position:absolute;top:50%;width:11px;height:11px;margin-top:-5.5px;margin-inline-start:-5.5px;border-radius:50%;background:#f6e3a8;box-shadow:0 0 10px rgba(246,227,168,.85)}
+.scr.mushaf.rec .microw .endpill{height:30px;padding:0 13px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.24);color:var(--ink);font-size:12px;gap:8px}
+.scr.mushaf.rec .microw .endpill.on{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.24);color:var(--ink)}
+.scr.mushaf.rec .microw .endpill .sq{width:8px;height:8px;border-radius:2px;background:#efece2;display:inline-block}
+.scr.mushaf.rec .microw .lvlchip{height:30px;padding:0 17px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.24);color:var(--ink);font-size:12px}
+.scr.mushaf.rec .microw .mic{width:40px;height:40px;background:radial-gradient(circle at 50% 36%,#8b7433,#5a4a20 62%,#3b3116);border:1px solid rgba(226,195,122,.9);box-shadow:0 0 0 8px rgba(217,185,112,.05),0 0 0 9px rgba(217,185,112,.22),0 0 0 13px rgba(217,185,112,.03),0 0 0 14px rgba(217,185,112,.14)}
+.scr.mushaf.rec .microw .mic svg{width:17px;height:17px;fill:#f0d79b}
+.scr.mushaf.rec .microw .mic.rec::after{display:none}
+.scr.mushaf.rec .bar .ibtn.on{background:transparent;border-color:rgba(255,255,255,.24);color:var(--gold2)}
