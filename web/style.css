@@ -145,6 +145,7 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .ayahcard .shd{font-size:11px;color:var(--mut);margin-top:4px}
 .player{padding:14px}
 .pseek{height:3px;border-radius:99px;background:rgba(255,255,255,.12);position:relative;margin:4px 2px 8px}
+.pseek i{min-width:10px}
 .pseek i{position:absolute;inset-block:0;inset-inline-start:0;background:linear-gradient(90deg,var(--gold3),var(--gold2));border-radius:99px;width:0}
 .pseek b{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;background:var(--gold2);transform:translate(50%,-50%);inset-inline-start:0}
 .ptimes{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut)}
@@ -295,9 +296,10 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.mash .ayahcard .sh{font-size:15px;line-height:1.2;color:var(--gold);font-weight:600;margin-top:14px;flex:none}
 .scr.mash .ayahcard .shd{font-size:10px;line-height:1.2;color:var(--mut);margin:6px 0 0;flex:none}
 .scr.mash .card.player{margin:6px 0 0;height:139px;padding:26px 16px 0;border-radius:20px;flex:none}
-.scr.mash .pseek{height:5px;margin:6px 0 7px;background:rgba(255,255,255,.10)}
+.scr.mash .pseek{height:5px;margin:6px 0 7px;background:rgba(217,185,112,.14)}
+.scr.mash .pseek i{min-width:14px;background:linear-gradient(270deg,var(--gold3),var(--gold2));box-shadow:0 0 8px rgba(217,185,112,.35)}
 .scr.mash .pseek b{width:11px;height:11px}
-.scr.mash .ptimes{font-size:10px;line-height:1.2;margin-top:4px;color:rgba(220,232,224,.42);display:flex;justify-content:space-between}
+.scr.mash .ptimes{font-size:11px;line-height:1.2;margin-top:4px;color:rgba(226,238,230,.58);display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
 .scr.mash .pctl{margin-top:4px;gap:22px}
 .scr.mash .pctl .rnd{width:26px;height:26px;border:0;background:#153f39;color:#c6d0ca}
 .scr.mash .pctl .rnd svg{width:13px;height:13px}

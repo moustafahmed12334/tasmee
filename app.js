@@ -709,7 +709,7 @@ function mashScreen() {
   ${simpleBar('مشايخ')}
   <div class="card ayahcard">
     <div class="ref">سورة ${sname(a.s)} · الآية ${A2(a.n)}</div>
-    <div class="txt">${a.w.map(w => `<span class="${tjWordClass(w)}">${esc(w.t)}</span>`).join(' ')}</div>
+    <div class="txt">${a.w.map(w => esc(w.t)).join(' ')}</div>
     <div class="rule"></div>
     <div class="sh">${rec.n}</div>
     <div class="shd">${rec.d.split(' · ')[0]} · الآية ${A2(a.n)} من ${A2(info.numberOfAyahs || 0)}</div>
@@ -732,7 +732,7 @@ function mashScreen() {
   document.getElementById('play').onclick = () => { if (S.player && S.player.playing) mashPause(); else mashPlay(); };
   document.getElementById('prev').onclick = () => { S.msh.i = Math.max(0, S.msh.i - 1); mashScreen(); };
   document.getElementById('next').onclick = () => { S.msh.i = Math.min(S.ayahs.length - 1, S.msh.i + 1); mashScreen(); };
-  document.getElementById('rate').onclick = () => { const r = [1, 0.75, 1.25]; const cur = S.player ? S.player.rate : 1; const nx = r[(r.indexOf(cur) + 1) % r.length]; if (S.audio) S.audio.playbackRate = nx; if (S.player) S.player.rate = nx; document.getElementById('rate').textContent = nx.toFixed(2).replace(/0$/, '') + '×'; };
+  document.getElementById('rate').onclick = () => { const r = [1.5, 1.25, 1, 0.75]; const cur = S.player ? S.player.rate : 1.5; const nx = r[(r.indexOf(cur) + 1) % r.length]; if (S.audio) S.audio.playbackRate = nx; if (S.player) S.player.rate = nx; document.getElementById('rate').textContent = A2(String(nx)) + '×'; };
   document.querySelectorAll('.rrow').forEach(r => r.onclick = () => { S.mshRec = r.dataset.k; ls.set('reciter', S.mshRec); mashScreen(); });
   paintPlayer();
 }
@@ -741,7 +741,8 @@ function mashPlay() {
   stopAudio();
   const url = `https://everyayah.com/data/${S.mshRec}/${pad3(a.s)}${pad3(a.n)}.mp3`;
   const au = new Audio(url); S.audio = au;
-  S.player = { playing: true, t: 0, d: 0, rate: 1 };
+  S.player = { playing: true, t: 0, d: 0, rate: 1.5 };
+  au.playbackRate = 1.5;
   au.onloadedmetadata = () => { if (S.player) { S.player.d = au.duration || 0; paintPlayer(); } };
   au.ontimeupdate = () => { if (S.player) { S.player.t = au.currentTime; paintPlayer(); } };
   au.onended = () => { if (S.msh.i < S.ayahs.length - 1) { S.msh.i++; mashScreen(); mashPlay(); } else { S.player = { playing: false, t: 0, d: 0, rate: 1 }; paintPlayer(); } };
@@ -751,7 +752,7 @@ function mashPlay() {
 }
 function mashPause() { if (S.audio) S.audio.pause(); if (S.player) S.player.playing = false; paintPlayer(); }
 function paintPlayer() {
-  const p = S.player || { playing: false, t: 0, d: 0, rate: 1 };
+  const p = S.player || { playing: false, t: 0, d: 0, rate: 1.5 };
   const pl = document.getElementById('play'); if (pl) pl.innerHTML = p.playing ? IC.pause : IC.play;
   const f = document.getElementById('sfill'), k = document.getElementById('sknob');
   const pc = p.d ? Math.min(100, 100 * p.t / p.d) : 0;
@@ -759,7 +760,7 @@ function paintPlayer() {
   if (k) k.style.insetInlineStart = pc + '%';
   const tc = document.getElementById('tcur'), td = document.getElementById('tdur');
   if (tc) tc.textContent = mmss(p.t); if (td && p.d) td.textContent = mmss(p.d);
-  const rt = document.getElementById('rate'); if (rt) rt.textContent = String(p.rate || 1).replace(/\.0$/, '.0') + '×';
+  const rt = document.getElementById('rate'); if (rt) rt.textContent = A2(String(p.rate || 1)) + '×';
 }
 
 // ---------- hifz ----------
