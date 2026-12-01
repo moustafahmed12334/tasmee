@@ -16,7 +16,7 @@ body{background:radial-gradient(120% 55% at 50% -8%,#123a2f 0,var(--bg) 62%) fix
 body.night{--bg:#061814;--bg2:#081e18;--card:#0a2620;--card2:#081f19;--page:#0a2721;--ink:#ded8c4;--mut:#7d9287;--gold:#c9ab68;--gold2:#e0ca92}
 body.full .bar,body.full .legend,body.full .nav,body.full .foot-hint{display:none!important}
 body.full #app{padding-top:4px}
-#app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);min-height:100vh;display:flex;flex-direction:column;gap:10px}
+#app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 10px);min-height:100vh;display:flex;flex-direction:column;gap:10px}
 .scr{display:flex;flex-direction:column;gap:10px;height:calc(100vh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto}
 .scr>.grow{flex:1}
 h1,h2,h3,p{margin:0}
@@ -203,7 +203,7 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 /* ===== mushaf screen: geometry measured from the approved r8 mockup (1080x2340 = 364x789 css, status bar 24) ===== */
 .scr.mushaf{margin:calc(-1*(env(safe-area-inset-top) + 10px)) -12px calc(-1*(env(safe-area-inset-bottom) + 10px));height:100dvh;padding:0 14.8px 22px;gap:0;overflow-y:auto}
 body:has(.scr.mushaf){overflow:hidden}
-body:has(.scr.mushaf) #app{height:100dvh;min-height:0;padding:calc(env(safe-area-inset-top) + 6px) 12px 0;gap:0}
+body:has(.scr.mushaf) #app{height:100dvh;min-height:0;padding:calc(env(safe-area-inset-top) + 6px) 16px 0;gap:0}
 body:has(.scr.mushaf) .scr.mushaf{height:100dvh;margin:0;padding:0 2.8px max(env(safe-area-inset-bottom),8px);overflow:hidden}
 body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.mushaf .bar{display:block;flex:none;height:46px;padding:5px 0 0;gap:0}
@@ -329,10 +329,10 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.fih .seg button{padding:0;font-size:11.5px;border-radius:8px}
 .scr.fih .flabel{font-size:11px;color:var(--mut);margin:11px 18px 6px;text-align:right;flex:none}
 .scr.fih .flabel.in{margin:0 4px 7px}
-.scr.fih .chips7{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:0 4px;flex:none}
+.scr.fih .chips7{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:0;flex:none}
 .scr.fih .chips7 button{min-width:0;height:37.5px;border-radius:13px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.02);color:var(--ink);font-size:13px;font-weight:600;display:grid;place-items:center}
 .scr.fih .chips7 button.on{background:rgba(217,185,112,.13);border-color:var(--gold);color:var(--gold2);font-weight:700}
-.scr.fih .card.flist{flex:none;height:478px;overflow-y:auto;margin:12px 4px 0;padding:0 6px;border-radius:20px;scrollbar-width:none}
+.scr.fih .card.flist{flex:none;height:478px;overflow-y:auto;margin:12px 0 0;padding:0 6px;border-radius:20px;scrollbar-width:none}
 .scr.fih .card.flist::-webkit-scrollbar{display:none}
 .scr.fih .srow2{height:59px;padding:0;gap:11px;border-top:1px solid rgba(255,255,255,.05)}
 .scr.fih .srow2 .n{width:26px;height:26px;font-size:11px;border-color:rgba(217,185,112,.55)}
@@ -342,6 +342,8 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.fih .srow2.on{background:rgba(217,185,112,.07);border:0;border-radius:14px;padding-inline:8px;margin-inline:-8px;height:63px}
 .scr.fih .srow2.on .n{border-color:var(--gold);background:rgba(217,185,112,.10)}
 .scr.fih .here{font-size:9.5px;padding:3px 7px}
-.scr.fih .card.fpage{flex:none;margin:auto 4px 0;padding:10px 10px 12px;border-radius:20px}
-.scr.fih .fcta{flex:none;margin:12px 2px 34px}
+.scr.fih .card.fpage{flex:none;margin:auto 0 0;padding:10px 10px 12px;border-radius:20px}
+.scr.fih .fcta{flex:none;margin:12px 0 34px}
 .scr.fih .fcta .btn{height:40px;border-radius:20px;width:100%;background:linear-gradient(180deg,#f0d89c,#d9b970);color:#14261f;font-size:14px;font-weight:700;border:0}
+
+.scr.fih .titles b{font-size:13.5px}
