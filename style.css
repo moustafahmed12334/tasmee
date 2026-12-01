@@ -425,5 +425,8 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.mushaf.rec .bar .tools{justify-content:flex-start}
 .scr.mushaf.rec .page{margin-top:17px}
 .scr.mushaf.rec .progline .track{height:2px}
+.scr.mushaf.rec{position:relative}
+/* one muted line in the empty band under the controls: the audio-not-wired note, nothing else */
+.scr.mushaf.rec .recnote{position:absolute;inset-inline:0;bottom:20px;font-size:11px;line-height:1.5;color:rgba(226,238,230,.42);pointer-events:none}
 .scr.mushaf.rec .progline .track i{height:2px}
 .scr.mushaf.rec .progline .track b{width:9px;height:9px;margin-top:-4.5px;margin-inline-start:-4.5px;background:#f3dda4;box-shadow:0 0 7px rgba(243,221,164,.55)}

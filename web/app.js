@@ -277,7 +277,7 @@ function mushafScreen() {
   ${navHTML('mushaf')}
   </div>`;
   barWire(); navWire(); paintModel(); fitLines();
-  document.getElementById('mic').onclick = () => startRec();
+  document.getElementById('mic').onclick = () => openRec();
   document.getElementById('lvl').onclick = cycleLevel;
 }
 function cycleLevel() { const l = LVL() % 3 + 1; ls.set('lvl', l); const e = document.getElementById('lvl'); if (e) e.textContent = LVLN[l]; }
@@ -588,6 +588,14 @@ function recPct() {
   let ok = 0; L.marks.forEach(r => r.forEach(m => { if (m && (m.st === 'ok' || m.st === 'close')) ok++; }));
   return Math.round(100 * ok / L.flat.length);
 }
+// the recitation screen is reachable without the audio model: the mic on المصحف opens it,
+// the audio line sits where the recitation status sits, and إنهاء shows whatever the session produced
+const REC_CAP = 'التصحيح بالصوت هيشتغل بعد ما نخلّص الشكل';
+function openRec() {
+  if (!S.page) { openPage(S.pageNum, { force: true }); return; }
+  stopAudio(); stopStream(); resetLive(); S.rec = null;
+  recScreen(); window.scrollTo(0, 0);
+}
 function recScreen() {
   const rec = !!S.rec;
   app.innerHTML = `<div class="scr mushaf rec">
@@ -597,13 +605,16 @@ function recScreen() {
   <div class="microw" style="justify-content:center;gap:30px">
     <button class="mic ${rec ? 'rec' : ''}" id="mic" aria-label="${rec ? 'إنهاء' : 'ابدأ'}">${IC.mic}</button>
     <button class="lvlchip" id="lvl">${LVLN[LVL()]}</button>
-    <button class="endpill ${rec ? 'on' : ''}" id="stop" ${rec ? '' : 'disabled'}>إنهاء<span class="sq"></span></button>
+    <button class="endpill ${rec ? 'on' : ''}" id="stop">إنهاء<span class="sq"></span></button>
   </div>
+  <div class="cap recnote" id="cap">${NO_MODEL && !rec ? REC_CAP : ''}</div>
   </div>`;
   barWire(); paintModel(); paintFeed(); fitLines();
-  document.getElementById('mic').onclick = () => { if (S.rec) stopRec(); else startRec(); };
+  // the chevron means back: from التسميع it returns to المصحف, where the mic was tapped
+  const bk = document.getElementById('fihris'); if (bk) bk.onclick = () => mushafScreen();
+  document.getElementById('mic').onclick = () => { if (S.rec) stopRec(); else if (!NO_MODEL) startRec(); };
   document.getElementById('lvl').onclick = cycleLevel;
-  const st = document.getElementById('stop'); if (st) st.onclick = () => { if (S.rec) stopRec(); };
+  const st = document.getElementById('stop'); if (st) st.onclick = () => { if (S.rec) stopRec(); else showResult(); };
 }
 function paintStatus() {
   const c = document.getElementById('cap'); if (!c || !S.rec) return;
@@ -654,30 +665,33 @@ function sheikhNote(items) {
   return noteClean(parts.join(' '));
 }
 function showResult() {
-  const D = S.resDemo || null;
+  const D = S.resDemo || null; S.emptySession = false;
   let okN, total, sc, items, a0, a1, note;
   if (D) {
     okN = D.okN; total = D.total; sc = D.sc; a0 = D.a0; a1 = D.a1; note = D.note;
     items = D.rows.map(r => ({ a: { n: r.n }, w: { t: r.w }, m: { st: r.st || 'wrong', heard: r.h }, tag: r.tag }));
   } else {
+  // only words the session actually judged count: an empty session has no numbers to invent
   const heard = S.live.heard.join(' ');
+  const heardAny = S.live.heard.length > 0 || S.live.marks.some(r => r.some(Boolean));
   const marks = S.live.marks.map(r => r.map(m => m || { st: 'missing' }));
-  const flat = S.live.flat; const words = flat.map(f => marks[f.ai][f.wi]);
+  const flat = S.live.flat; const words = heardAny ? flat.map(f => marks[f.ai][f.wi]) : [];
   okN = words.filter(w => w.st === 'ok' || w.st === 'close').length;
   total = words.length;
   sc = words.length ? Math.round(100 * okN / words.length) : 0;
   items = [];
-  S.ayahs.forEach((a, ai) => a.w.forEach((w, wi) => { const m = marks[ai][wi]; if (m.st === 'wrong' || m.st === 'missing') items.push({ a, w, m, tag: errTag(m, w) }); }));
+  if (heardAny) S.ayahs.forEach((a, ai) => a.w.forEach((w, wi) => { const m = marks[ai][wi]; if (m.st === 'wrong' || m.st === 'missing') items.push({ a, w, m, tag: errTag(m, w) }); }));
   a0 = S.ayahs[0] ? S.ayahs[0].n : 1; a1 = S.ayahs.at(-1).n;
+  S.emptySession = !heardAny;
   }
   const name = sname(S.curSurah);
-  if (!D) {
+  if (!D && !S.emptySession) {
     const rules = {}; items.forEach(e => e.w.r.forEach(c => { if (TJ[c] && TJ[c][1] !== 'silent') rules[c] = (rules[c] || 0) + 1; }));
     const h = ls.get('hist', []);
     h.unshift({ day: new Date().toDateString(), d: today(), name, s: S.curSurah, a: a0, b: a1, score: sc, words: total, rules, weak: items.slice(0, 12).map(x => x.w.t) });
     ls.set('hist', h.slice(0, 400));
   }
-  const taskMsg = D ? '' : completeTask(sc);
+  const taskMsg = D || S.emptySession ? '' : completeTask(sc);
   S.revealed = true;
   const multi = S.page && S.page.surahs.length > 1;
   const rows = items.slice(0, 40).map(x => `<div class="mist">
@@ -691,17 +705,17 @@ function showResult() {
     <div class="bigscore">${A2(sc)}<i>٪</i></div>
     <div class="sub">${A2(okN)} كلمة صحيحة من ${A2(total)}</div>
     <div class="bar2"><i style="width:${sc}%"></i></div>
-    <div class="meta">${items.length ? (items.length === 1 ? 'ملاحظة واحدة بحسب ترتيب الآيات' : A2(items.length) + ' ملاحظات بحسب ترتيب الآيات') : 'مفيش ملاحظات، ما شاء الله'}</div>
+    <div class="meta">${items.length ? (items.length === 1 ? 'ملاحظة واحدة بحسب ترتيب الآيات' : A2(items.length) + ' ملاحظات بحسب ترتيب الآيات') : S.emptySession ? 'مفيش تسميع اتسجل في الجلسة دي' : 'مفيش ملاحظات، ما شاء الله'}</div>
   </div>
   ${taskMsg ? `<div class="card tight"><div class="cap" style="color:var(--gold2)">${taskMsg}</div></div>` : ''}
   ${items.length ? `<div class="hd rshd">الملاحظات</div><div class="card notescard">${rows}</div>` : ''}
-  <div class="sheikh"><div class="hd">ملاحظة الشيخ</div><p>${esc(note || sheikhNote(items))}</p></div>
+  <div class="sheikh"><div class="hd">ملاحظة الشيخ</div><p>${esc(note || (S.emptySession ? 'مفيش صوت اتسجل في الجلسة دي، فمفيش تقدير. التصحيح بالصوت لسه مش متوصل، فسمّع لشيخك مباشرة.' : sheikhNote(items)))}</p></div>
   <div class="btnrow rbtns"><button class="btn ghost" id="again">أعد ${IC.redo}</button><button class="btn" id="next">التالي ${A2(S.pageNum + 1)} ${IC.chev}</button></div>
   </div>`;
   backWire();
   document.getElementById('again').onclick = () => { S.revealed = true; resetLive(); recScreen(); };
   document.getElementById('next').onclick = () => openPage(S.pageNum + 1);
-  document.getElementById('abt').onclick = () => aboutScreen(false);
+  const abt = document.getElementById('abt'); if (abt) abt.onclick = () => aboutScreen(false);
 }
 
 // ---------- simple bar ----------
@@ -874,6 +888,8 @@ if (/^#dbg=/.test(location.hash) && /^(localhost|127\.0\.0\.1)$/.test(location.h
     if (mode === 'mash') return mashScreen();
     if (mode === 'set') return settingsScreen();
     if (mode === 'hifz') return hifzScreen();
+    if (mode === 'reclive') return openRec();
+    if (mode === 'resempty') { resetLive(); return showResult(); }
     const mres = /^result(tj|0|1|3)$/.exec(mode);
     if (mode === 'rec' || mres) {
       const seed = !mres || mres[1] === '3'
