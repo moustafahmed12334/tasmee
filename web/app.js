@@ -295,34 +295,38 @@ async function fihrisScreen() {
   if (S.fihJuz == null) S.fihJuz = S.page ? S.page.juz : 1;
   if (S.fihSel == null) S.fihSel = S.pageNum;
   const tab = S.fihTab || 'surah';
-  const surahs = surahsInJuz(S.fihJuz);
-  const rows = surahs.map(s => {
+  const rows = S.meta.surahs.map(s => {
     const sp = surahStartPage(s.number);
     const here = S.page && S.page.surahs.includes(s.number);
     return `<button class="srow2 ${here ? 'on' : ''}" data-p="${sp}">
       <span class="n">${A2(s.number)}</span>
       <span class="nm"><b>${s.name.replace(/^سُورَةُ\s*/, '')}</b><span>${s.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} · ${A2(s.numberOfAyahs)} آية</span></span>
-      ${here ? `<span class="here">أنت هنا · صفحة ${A2(S.pageNum)}</span>` : ''}
-      <span class="pgno">${A2(sp)}</span></button>`;
+      ${here ? `<span class="here">أنت هنا · صفحة ${A2(S.pageNum)}</span>` : `<span class="pgno">${A2(sp)}</span>`}
+      </button>`;
   }).join('');
   const selList = S.meta.surahs.filter(s => surahStartPage(s.number) <= S.fihSel && (S.fihSel < surahStartPage(s.number + 1) || s.number === 114));
   const selSur = selList[selList.length - 1] || S.meta.surahs[0];
-  const ps = surahStartPage(selSur.number), pe = Math.max(ps, surahStartPage(selSur.number + 1) - 1);
-  let chips = '';
-  if (tab === 'page') { for (let p = 1; p <= 604; p++) chips += `<button class="pchip ${p === S.fihSel ? 'on' : ''}" data-p="${p}">${A2(p)}</button>`; }
-  else { let a = Math.max(ps, S.fihSel - 5), b = Math.min(pe, a + 11); a = Math.max(ps, b - 11); for (let p = a; p <= b; p++) chips += `<button class="pchip ${p === S.fihSel ? 'on' : ''}" data-p="${p}">${A2(p)}</button>`; }
-  app.innerHTML = `<div class="scr">
+  const WIN = 7;
+  let j0 = Math.max(1, Math.min(31 - WIN, S.fihJuz - 3));
+  const juzChips = []; for (let j = j0; j < j0 + WIN; j++) juzChips.push(`<button class="jchip ${j === S.fihJuz ? 'on' : ''}" data-j="${j}">${A2(j)}</button>`);
+  let pa = Math.max(1, S.fihSel - 3), pb = pa + WIN - 1; if (pb > 604) { pb = 604; pa = pb - (WIN - 1); }
+  const pChips = []; for (let p = pa; p <= pb; p++) pChips.push(`<button class="pchip ${p === S.fihSel ? 'on' : ''}" data-p="${p}">${A2(p)}</button>`);
+  const juzRows = S.meta.juzs.map((_, i) => `<button class="srow2 ${i + 1 === S.fihJuz ? 'on' : ''}" data-j="${i + 1}"><span class="n">${A2(i + 1)}</span><span class="nm"><b>الجزء ${A2(i + 1)}</b><span>يبدأ في صفحة ${A2(juzStartPage(i + 1))}</span></span><span class="pgno">${A2(juzStartPage(i + 1))}</span></button>`).join('');
+  app.innerHTML = `<div class="scr fih">
   ${simpleBar('اختيار السورة والصفحة')}
   <div class="seg" id="tabs"><button data-t="surah" class="${tab === 'surah' ? 'on' : ''}">السور</button><button data-t="juz" class="${tab === 'juz' ? 'on' : ''}">الأجزاء</button><button data-t="page" class="${tab === 'page' ? 'on' : ''}">الصفحات</button></div>
-  <div class="lbl" style="margin:0 4px -4px">الجزء</div>
-  <div class="juzchips">${S.meta.juzs.map((_, i) => `<button class="jchip ${i + 1 === S.fihJuz ? 'on' : ''}" data-j="${i + 1}">${A2(i + 1)}</button>`).join('')}</div>
-  ${tab === 'juz' ? `<div class="card" style="padding:6px 4px">${S.meta.juzs.map((_, i) => `<button class="srow2" data-p="${juzStartPage(i + 1)}"><span class="n">${A2(i + 1)}</span><span class="nm"><b>الجزء ${A2(i + 1)}</b><span>يبدأ في صفحة ${A2(juzStartPage(i + 1))}</span></span><span class="pgno">${A2(juzStartPage(i + 1))}</span></button>`).join('')}</div>`
-    : `<div class="card" style="padding:4px 4px">${rows}</div>`}
-  ${tab !== 'juz' ? `<div class="card tight"><div class="hd">صفحات سورة ${selSur.name.replace(/^سُورَةُ\s*/, '')}</div><div class="pchips">${chips}</div></div>` : ''}
-  <div class="stickybtm"><button class="btn" id="goP">انتقل إلى صفحة ${A2(S.fihSel)} ←</button></div>
-  ${navHTML('mushaf')}
+  <div class="flabel">الجزء</div>
+  <div class="chips7">${juzChips.join('')}</div>
+  <div class="card flist" id="flist">${tab === 'juz' ? juzRows : rows}</div>
+  <div class="card fpage">
+    <div class="flabel in">صفحات سورة ${selSur.name.replace(/^سُورَةُ\s*/, '')}</div>
+    <div class="chips7">${pChips.join('')}</div>
+  </div>
+  <div class="fcta"><button class="btn" id="goP">انتقل إلى صفحة ${A2(S.fihSel)}</button></div>
   </div>`;
-  backWire(); navWire();
+  backWire();
+  const fl = document.getElementById('flist'), onr = fl && fl.querySelector('.srow2.on');
+  if (fl && onr) { const rt2 = onr.offsetTop, rh = onr.offsetHeight, vh = fl.clientHeight; if (rt2 < fl.scrollTop || rt2 + rh > fl.scrollTop + vh) fl.scrollTop = Math.max(0, rt2 - vh / 2 + rh / 2); }
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { S.fihTab = b.dataset.t; fihrisScreen(); });
   document.querySelectorAll('.jchip').forEach(b => b.onclick = () => { S.fihJuz = +b.dataset.j; S.fihSel = juzStartPage(S.fihJuz); fihrisScreen(); });
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { S.fihSel = +b.dataset.p; fihrisScreen(); });
