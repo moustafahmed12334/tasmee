@@ -342,9 +342,25 @@ function fitLines() {
     if (w > cw + 0.5) minR = Math.min(minR, cw / w);
   });
   if (minR < 1) q.style.setProperty('--qfs', Math.max(12, Math.floor(base * minR)) + 'px');
+  // the page must fill the card: the line pitch follows the card height (0.82 is the r8 proportion
+  // at 364x765), never a fixed 30.33px, so no dead band appears on taller screens
+  const pt = parseFloat(getComputedStyle(q).paddingTop) || 0;
+  const avail = q.clientHeight - pt;
+  if (avail > 0) {
+    const rows = q.querySelectorAll('.qline').length || 15;
+    const fs = parseFloat(getComputedStyle(q).fontSize) || 19;
+    // 0.9764 is the r8 proportion: 15 lines x 30.33px inside 466px of card at 364x765
+    const lh = Math.min(64, Math.max((avail * 0.9764) / rows, fs * 1.12));
+    q.style.setProperty('--qlh', lh.toFixed(2) + 'px');
+    // the first pass can run before the card has its final height: measure once more after layout settles
+    if (!q.dataset.lhfix) { q.dataset.lhfix = '1'; setTimeout(() => { q.dataset.lhfix = ''; if (document.getElementById('qt')) fitLines(); }, 280); }
+  }
   // the webfont is wider than the fallback: measure again once it is really loaded
   if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
 }
+let __fr = 0;
+addEventListener('resize', () => { clearTimeout(__fr); __fr = setTimeout(fitLines, 120); });
+addEventListener('orientationchange', () => { clearTimeout(__fr); __fr = setTimeout(fitLines, 250); });
 function pushSegment(pcm) {
   const L = S.live; L.pending++; paintStatus();
   const pcmTj = tjOn() && S.tjAsr ? pcm.slice() : null;

@@ -207,7 +207,7 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .scr.mushaf .page-hd{height:26px;padding:0 5px;font-size:8.5px;border-bottom:0}
 .scr.mushaf .page-hd .sn{font-size:13px}
 .scr.mushaf .page-hd .orn{font-size:10px}
-.scr.mushaf .qtext{flex:1 1 auto;min-height:0;padding:8px 0 0;line-height:30.33px;font-family:'Uthmanic Hafs','Amiri Quran',serif}
+.scr.mushaf .qtext{flex:1 1 auto;min-height:0;padding:8px 0 0;line-height:var(--qlh,30.33px);font-family:'Uthmanic Hafs','Amiri Quran',serif}
 .scr.mushaf .qtext .num{width:.95em;height:.95em;font-size:.40em;margin:0 .12em;vertical-align:.20em}
 .scr.mushaf .page-ft{height:22px;padding:0;gap:24px;font-size:12px;border-top:0}
 .scr.mushaf .page-ft button{font-size:16px;padding:0 4px}
