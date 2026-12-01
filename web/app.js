@@ -179,8 +179,8 @@ function ayahHTML(marks, cursor) {
     const hid = !S.revealed && !m ? 'hidden-w' : '';
     const cur = cursor === g++ ? 'cur' : '';
     const tjn = m && m.tj && m.tj.length ? 'tjn' : '';
-    const sg = w.segs && w.segs.length ? ` data-s='${JSON.stringify(w.segs)}'` : '';
-    return `<span class="w ${m ? m.st : ''} ${hid} ${cur} ${tjn}"${sg}>${esc(w.t)}</span>`;
+    const tjw = tjWordClass(w);
+    return `<span class="w ${m ? m.st : ''} ${hid} ${cur} ${tjn} ${tjw}">${esc(w.t)}</span>`;
   };
   const hasLn = S.ayahs.some(a => a.w.some(w => w.ln));
   if (!hasLn) {
@@ -327,41 +327,22 @@ async function fihrisScreen() {
   document.getElementById('goP').onclick = () => { const p = S.fihSel; S.fihSel = null; openPage(p); };
 }
 
-// colour the tajweed runs of a word without splitting the word into separate inline boxes:
-// the word stays one shaped text run, and each coloured run is an overlay copy of the same
-// word clipped to the measured box of those letters.
-function paintTJ() {
-  const root = document.getElementById('qt'); if (!root) return;
-  root.querySelectorAll('.tjx').forEach(n => n.remove());
-  root.querySelectorAll('.w[data-s]').forEach(el => {
-    const txt = el.firstChild; if (!txt || txt.nodeType !== 3) return;
-    const word = txt.nodeValue; let segs;
-    try { segs = JSON.parse(el.dataset.s); } catch { return; }
-    if (!segs || !segs.length) return;
-    const wr = el.getBoundingClientRect();
-    const ww = wr.width, wh = wr.height;
-    if (!ww || !wh) return;
-    segs.forEach(([s, e, cls]) => {
-      const rg = document.createRange();
-      rg.setStart(txt, Math.min(s, word.length)); rg.setEnd(txt, Math.min(e, word.length));
-      const rs = [...rg.getClientRects()].filter(r => r.width > 0);
-      if (!rs.length) return;
-      const l = Math.min(...rs.map(r => r.left)) - wr.left;
-      const t = Math.min(...rs.map(r => r.top)) - wr.top;
-      const rt = Math.max(...rs.map(r => r.right)) - wr.left;
-      const bt = Math.max(...rs.map(r => r.bottom)) - wr.top;
-      const ov = document.createElement('span');
-      ov.className = 'tjx';
-      ov.style.cssText = `width:${ww}px;height:${wh}px;clip-path:inset(${t}px ${ww - rt}px ${wh - bt}px ${l}px)`;
-      const cp = document.createElement('span');
-      cp.className = 'tjxc tj-' + cls;
-      cp.style.cssText = `width:${ww}px;height:${wh}px`;
-      cp.textContent = word;
-      ov.appendChild(cp); el.appendChild(ov);
-    });
-  });
+// Tajweed colouring, one colour per word. Arabic shaping breaks at every element boundary,
+// so a word can only carry a single colour if it is to keep its joined letter forms. The word
+// takes the rule that covers most of its letters (priority order breaks ties).
+const TJ_PRI = ['ghunna', 'ikhfa', 'idgham', 'iqlab', 'qalq'];
+function tjWordClass(w) {
+  const segs = w.segs;
+  if (!segs || !segs.length) return '';
+  const n = {}; let total = 0;
+  segs.forEach(([s, e, cls]) => { n[cls] = (n[cls] || 0) + (e - s); total += e - s; });
+  const pick = list => { let best = null, bestN = 0; list.forEach(cls => { if ((n[cls] || 0) > bestN) { best = cls; bestN = n[cls]; } }); return bestN ? best : null; };
+  let cls = pick(TJ_PRI);
+  // madd and silent letters are everywhere; colour the whole word only when they carry it
+  if (!cls && total && (n.madd || 0) / total >= 0.45) cls = 'madd';
+  if (!cls && total && (n.silent || 0) / total >= 0.45) cls = 'silent';
+  return cls ? 'tjw tj-' + cls : '';
 }
-
 function resetLive() {
   const flat = S.ayahs.flatMap((a, ai) => a.w.map((w, wi) => ({ ai, wi, t: w.t })));
   S.live = { flat, marks: S.ayahs.map(a => a.w.map(() => null)), pos: 0, heard: [], queue: Promise.resolve(), pending: 0 };
@@ -393,13 +374,12 @@ function fitLines() {
     const rows = q.querySelectorAll('.qline').length || 15;
     const fs = parseFloat(getComputedStyle(q).fontSize) || 19;
     // 0.9764 is the r8 proportion: 15 lines x 30.33px inside 466px of card at 364x765
-    const lh = fs * 1.596;
+    const lh = fs * 1.60;
     q.style.setProperty('--qlh', lh.toFixed(2) + 'px');
     // the first pass can run before the card has its final height: measure once more after layout settles
     if (!q.dataset.lhfix) { q.dataset.lhfix = '1'; setTimeout(() => { q.dataset.lhfix = ''; if (document.getElementById('qt')) fitLines(); }, 280); }
   }
   // the webfont is wider than the fallback: measure again once it is really loaded
-  paintTJ();
   if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
 }
 let __fr = 0;
