@@ -248,3 +248,74 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .sheikh .linkbtn{display:inline}
 /* pin nav to the bottom of every scrolling screen */
 .scr > .nav{position:sticky;bottom:0;z-index:8;background:var(--card2);box-shadow:0 -10px 20px rgba(0,0,0,.28)}
+/* ===== result screen: geometry measured from r9-2 at 1080x2340 (=390x845 css) ===== */
+.scr.res{gap:0;padding-bottom:0;overflow-y:auto}
+.scr.res .bar{height:44px;padding:0;margin-top:0;padding-inline-start:19px}
+.scr.res .ibtn{width:15.9px;height:15.9px;border-width:.7px}
+.scr.res .ibtn svg{width:8px;height:8px;stroke-width:2.2}
+.scr.res .titles{gap:7px}
+.scr.res .titles b{font-size:13.5px;color:var(--gold);font-weight:700}
+.scr.res .titles span{font-size:9.7px;color:var(--mut)}
+.scr.res .card.scorecard{margin:20px 0 0;padding:32px 16px 0;height:195px;border-radius:20px;text-align:center;flex:none}
+.scr.res .bigscore{font-size:56px;line-height:.86;font-weight:700;letter-spacing:-2px;color:var(--ink)}
+.scr.res .bigscore i{font-style:normal;font-size:21px;color:var(--gold);margin-inline-start:1px;vertical-align:6px;font-weight:600}
+.scr.res .scorecard .sub{font-size:11.5px;line-height:1.5;color:var(--ink);margin-top:24px}
+.scr.res .scorecard .bar2{height:5.5px;width:249px;margin:15px auto 0;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}
+.scr.res .scorecard .bar2 i{display:block;height:100%;background:linear-gradient(90deg,var(--gold3),var(--gold2));border-radius:99px}
+.scr.res .scorecard .meta{font-size:10.5px;line-height:1.4;color:var(--mut);margin-top:11px}
+.scr.res .rshd{margin:14px 2px 8px;padding-inline-end:22px;font-size:12.5px;color:var(--gold);justify-content:flex-start}
+.scr.res .notescard{padding:0 10px;border-radius:20px;flex:none;display:flex;flex-direction:column;min-height:304px}
+.scr.res .mist{flex:1 1 0;min-height:76px;border-top:1px solid rgba(255,255,255,.06);padding:0;display:flex;align-items:center;gap:12px}
+.scr.res .mist:first-child{border-top:0}
+.scr.res .mist .ano{width:21.7px;height:21.7px;flex:none;border-radius:50%;border:1px solid var(--gold3);color:var(--gold2);display:grid;place-items:center;font-size:10.5px;font-weight:700}
+.scr.res .mist .heard{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0}
+.scr.res .mist .wbox{flex:none;font-family:'Uthmanic Hafs','Amiri Quran',serif;font-size:19px;color:var(--ink);border:1px dashed rgba(233,223,198,.55);border-radius:12px;padding:4px 13px;line-height:1.35;min-width:54px;text-align:center}
+.scr.res .mist .heard{font-size:9.5px;color:var(--mut);text-align:center;line-height:1.3}
+.scr.res .mist .heard .hlbl{color:var(--mut);font-size:9px}
+.scr.res .mist .heard b{color:var(--ivory);font-weight:400;font-family:'Uthmanic Hafs','Amiri Quran',serif;font-size:13px}
+.scr.res .mist .tag{flex:none;width:54px;text-align:center;font-size:9.5px;border:1px solid var(--line2);color:var(--gold);border-radius:999px;padding:5px 0;white-space:nowrap;background:rgba(217,185,112,.05)}
+.scr.res .sheikh{margin-top:16px;background:rgba(217,185,112,.045);border:1px solid var(--line);border-radius:20px;padding:12px 16px 11px;flex:none}
+.scr.res .sheikh .hd{color:var(--gold);font-size:12.5px;margin-bottom:8px;justify-content:flex-end}
+.scr.res .sheikh p{font-size:13px;line-height:1.85;color:var(--ivory);margin:0;text-align:start}
+.scr.res .rbtns{margin-top:auto;gap:8px;padding:0}
+.scr.res .rbtns .btn{height:50px;border-radius:999px;padding:0;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:7px}
+.scr.res .rbtns .btn svg{width:13px;height:13px;stroke-width:2.2;fill:none;stroke:currentColor}
+.scr.res .rbtns .btn.ghost{background:transparent;border:1px solid var(--line2);color:var(--gold2)}
+/* ===== mashayikh screen: geometry measured from r9-3 at 1080x2340 (=390x845 css) ===== */
+.scr.mash{gap:0;overflow:hidden;padding-bottom:34px}
+.scr.mash .bar{height:44px;padding:0;padding-inline-start:19px}
+.scr.mash .ibtn{width:15.9px;height:15.9px;border-width:.7px}
+.scr.mash .ibtn svg{width:8px;height:8px;stroke-width:2.2}
+.scr.mash .titles{gap:0}
+.scr.mash .titles b{font-size:13.5px;color:var(--gold);font-weight:700}
+.scr.mash .card.ayahcard{margin:36px 0 0;height:201px;padding:20px 16px 18px;border-radius:20px;text-align:center;flex:none;display:flex;flex-direction:column;overflow:hidden}
+.scr.mash .ayahcard .ref{font-size:10px;line-height:1.2;color:var(--mut)}
+.scr.mash .ayahcard .txt{font-family:'Uthmanic Hafs','Amiri Quran',serif;font-size:20px;line-height:1.66;color:var(--ink);margin:6px 0 0;text-shadow:0 0 9px rgba(246,227,168,.12)}
+.scr.mash .ayahcard .rule{display:block;height:1px;margin:26px 28px 0;background:rgba(217,185,112,.16);flex:none}
+.scr.mash .ayahcard .sh{font-size:15px;line-height:1.2;color:var(--gold);font-weight:600;margin-top:14px;flex:none}
+.scr.mash .ayahcard .shd{font-size:10px;line-height:1.2;color:var(--mut);margin:6px 0 0;flex:none}
+.scr.mash .card.player{margin:6px 0 0;height:139px;padding:26px 16px 0;border-radius:20px;flex:none}
+.scr.mash .pseek{height:5px;margin:6px 0 7px;background:rgba(255,255,255,.10)}
+.scr.mash .pseek b{width:11px;height:11px}
+.scr.mash .ptimes{font-size:10px;line-height:1.2;margin-top:4px;color:rgba(220,232,224,.42);display:flex;justify-content:space-between}
+.scr.mash .pctl{margin-top:4px;gap:22px}
+.scr.mash .pctl .rnd{width:26px;height:26px;border:0;background:#153f39;color:#c6d0ca}
+.scr.mash .pctl .rnd svg{width:13px;height:13px}
+.scr.mash .pctl .play{width:50px;height:50px;border:1.5px solid #e2c37a;background:radial-gradient(circle at 50% 36%,rgba(246,227,168,.34),rgba(208,166,60,.17) 58%,rgba(208,166,60,.05) 100%);box-shadow:0 0 0 6px rgba(217,185,112,.07),0 0 26px rgba(217,185,112,.22)}
+.scr.mash .pctl .play svg{width:17px;height:17px;fill:#f7e8b8}
+.scr.mash .rate{font-size:10px;padding:5px 12px;border-color:rgba(255,255,255,.14);color:var(--ivory);direction:ltr}
+.scr.mash .hd{font-size:12.5px;color:var(--gold);margin:2px 22px 4px;justify-content:flex-start;font-weight:600}
+.scr.mash .card.rlist{padding:0 10px;border-radius:20px;flex:none}
+.scr.mash .rrow{height:49px;padding:0;gap:11px;border-top:1px solid rgba(255,255,255,.05)}
+.scr.mash .rrow:first-child{border-top:0}
+.scr.mash .rrow .av{width:27px;height:27px;border:0;background:rgba(217,185,112,.10)}
+.scr.mash .rrow .av svg{width:13px;height:13px}
+.scr.mash .rrow .nm{display:flex;flex-direction:column;gap:2px}
+.scr.mash .rrow .nm b{font-size:13.5px;font-weight:600;color:var(--ivory)}
+.scr.mash .rrow .nm span{font-size:10px;color:var(--mut)}
+.scr.mash .rrow.sel{background:rgba(217,185,112,.05);border-radius:12px;padding-inline:10px;margin-inline:-10px}
+.scr.mash .rrow.sel .nm b{color:var(--gold2)}
+.scr.mash .rrow .ck{font-size:12px}
+.scr.mash .nav{margin-top:auto;height:52px;border-radius:24px;padding:4px}
+.scr.mash .nav button{font-size:10.5px;gap:3px;border-radius:20px;padding:4px}
+.scr.mash .nav button svg{width:19px;height:19px}

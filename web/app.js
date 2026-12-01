@@ -35,6 +35,8 @@ const IC = {
   prev: '<svg viewBox="0 0 24 24"><path d="M18 5v14L8 12z"/><rect x="5" y="5" width="2.2" height="14" rx="1"/></svg>',
   next: '<svg viewBox="0 0 24 24"><path d="M6 5v14l10-7z"/><rect x="16.8" y="5" width="2.2" height="14" rx="1"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>',
+  redo: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
 };
 
 const S = {
@@ -667,9 +669,10 @@ function showResult() {
   const multi = S.page && S.page.surahs.length > 1;
   const rows = items.slice(0, 40).map(x => `<div class="mist">
     <span class="ano">${A2(x.a.n)}</span>
-    <span class="mid"><span class="wbox">${esc(x.w.t)}</span><span class="heard">${multi ? esc(sname(x.a.s)) + ' · ' : ''}${x.m.st === 'missing' ? 'ما اتسمعتش' : 'سُمِع <b>' + esc(x.m.heard || '') + '</b>'}</span></span>
+    <span class="wbox">${esc(x.w.t)}</span>
+    <span class="heard"><span class="hlbl">شمع</span><b>${x.m.st === 'missing' ? 'لم تُسمَع' : esc(x.m.heard || '')}</b></span>
     <span class="tag">${x.tag}</span></div>`).join('');
-  app.innerHTML = `<div class="scr">
+  app.innerHTML = `<div class="scr res">
   ${simpleBar('النتيجة', `سورة ${name} · صفحة ${A2(S.pageNum)} · الآيات ${A2(a0)}–${A2(a1)}`)}
   <div class="card scorecard">
     <div class="bigscore">${A2(sc)}<i>٪</i></div>
@@ -678,10 +681,9 @@ function showResult() {
     <div class="meta">${items.length ? (items.length === 1 ? 'ملاحظة واحدة بحسب ترتيب الآيات' : A2(items.length) + ' ملاحظات بحسب ترتيب الآيات') : 'مفيش ملاحظات، ما شاء الله'}</div>
   </div>
   ${taskMsg ? `<div class="card tight"><div class="cap" style="color:var(--gold2)">${taskMsg}</div></div>` : ''}
-  ${items.length ? `<div class="hd" style="margin:2px 4px -2px">الملاحظات</div><div class="card">${rows}</div>` : ''}
+  ${items.length ? `<div class="hd rshd">الملاحظات</div><div class="card notescard">${rows}</div>` : ''}
   <div class="sheikh"><div class="hd">ملاحظة الشيخ</div><p>${esc(sheikhNote(items))}</p></div>
-  <div class="btnrow stickybtm"><button class="btn ghost" id="again">أعد ↺</button><button class="btn" id="next">التالي ←</button></div>
-  <div class="tiny">التصحيح تلقائي وتقريبي، ومش بديل عن شيخ. <button class="linkbtn" id="abt">تنبيه مهم</button></div>
+  <div class="btnrow rbtns"><button class="btn ghost" id="again">أعد ${IC.redo}</button><button class="btn" id="next">التالي ${A2(S.pageNum + 1)} ${IC.chev}</button></div>
   </div>`;
   backWire();
   document.getElementById('again').onclick = () => { S.revealed = true; resetLive(); recScreen(); };
@@ -703,27 +705,27 @@ function mashScreen() {
   S.msh.i = Math.min(Math.max(0, S.msh.i), S.ayahs.length - 1);
   const a = S.ayahs[S.msh.i]; const info = sInfo(a.s);
   const rec = RECITERS.find(r => r.k === S.mshRec) || RECITERS[0];
-  app.innerHTML = `<div class="scr">
+  app.innerHTML = `<div class="scr mash">
   ${simpleBar('مشايخ')}
   <div class="card ayahcard">
     <div class="ref">سورة ${sname(a.s)} · الآية ${A2(a.n)}</div>
-    <div class="txt">${a.w.map(w => esc(w.t)).join(' ')}</div>
+    <div class="txt">${a.w.map(w => `<span class="${tjWordClass(w)}">${esc(w.t)}</span>`).join(' ')}</div>
     <div class="rule"></div>
     <div class="sh">${rec.n}</div>
-    <div class="shd">${rec.d} · الآية ${A2(a.n)} من ${A2(info.numberOfAyahs || 0)}</div>
+    <div class="shd">${rec.d.split(' · ')[0]} · الآية ${A2(a.n)} من ${A2(info.numberOfAyahs || 0)}</div>
   </div>
   <div class="card player">
     <div class="pseek" id="seek"><i id="sfill"></i><b id="sknob"></b></div>
     <div class="ptimes"><span id="tcur">٠:٠٠</span><span id="tdur">٠:٠٠</span></div>
     <div class="pctl">
-      <button class="rate" id="rate">1.0×</button>
-      <button class="rnd" id="prev" aria-label="الآية السابقة">${IC.prev}</button>
-      <button class="play" id="play" aria-label="تشغيل">${IC.play}</button>
       <button class="rnd" id="next" aria-label="الآية التالية">${IC.next}</button>
+      <button class="play" id="play" aria-label="تشغيل">${IC.play}</button>
+      <button class="rnd" id="prev" aria-label="الآية السابقة">${IC.prev}</button>
+      <button class="rate" id="rate">١×</button>
     </div>
   </div>
-  <div class="hd" style="margin:2px 4px -2px">القراء</div>
-  <div class="card" style="padding:4px 12px">${RECITERS.map(r => `<div class="rrow ${r.k === S.mshRec ? 'sel' : ''}" data-k="${r.k}"><span class="av">${IC.people}</span><span class="nm"><b>${r.n}</b><span>${r.d}</span></span><span class="ck" style="opacity:${r.k === S.mshRec ? 1 : 0}">✓</span></div>`).join('')}</div>
+  <div class="hd">القراء</div>
+  <div class="card rlist">${RECITERS.map(r => `<div class="rrow ${r.k === S.mshRec ? 'sel' : ''}" data-k="${r.k}"><span class="av">${IC.people}</span><span class="nm"><b>${r.n}</b><span>${r.d}</span></span><span class="ck" style="opacity:${r.k === S.mshRec ? 1 : 0}">✓</span></div>`).join('')}</div>
   ${navHTML('mash')}
   </div>`;
   backWire(); navWire();
