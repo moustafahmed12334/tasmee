@@ -370,3 +370,18 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.set .stepper{display:flex;align-items:center;gap:12px}
 .scr.set .stepper .ibtn{width:26px;height:26px}
 .scr.set .stepper .fsize{font-size:13px;font-weight:700;color:var(--gold2);min-width:14px;text-align:center}
+
+/* ---------- التسميع (r9-1) ---------- */
+.scr.mushaf .pagebar{display:flex;align-items:center;gap:10px;padding:0 2px;flex:none;margin-top:6px}
+.scr.mushaf .pagebar .ptrack{flex:1;height:3px;border-radius:99px;background:rgba(217,185,112,.14);position:relative;overflow:hidden}
+.scr.mushaf .pagebar .ptrack i{position:absolute;inset-block:0;inset-inline-start:0;background:linear-gradient(270deg,var(--gold3),var(--gold2));border-radius:99px;min-width:8px}
+.scr.mushaf .pagebar .plab{font-size:10.5px;color:var(--mut);white-space:nowrap}
+.scr.mushaf .microw{align-items:center;flex:none;padding:0 2px 4px}
+.scr.mushaf .endpill{display:flex;align-items:center;gap:7px;height:34px;padding:0 15px;border-radius:999px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.03);color:var(--mut);font-size:12px;font-weight:600}
+.scr.mushaf .endpill.on{color:var(--gold2);border-color:rgba(217,185,112,.45);background:rgba(217,185,112,.10)}
+.scr.mushaf .endpill .dot{width:7px;height:7px;border-radius:50%;background:var(--gold3)}
+.scr.mushaf .endpill.on .dot{background:#e2554f;box-shadow:0 0 8px rgba(226,85,79,.7)}
+.scr.mushaf .endpill[disabled]{opacity:.45}
+
+.scr.mushaf .microw .mic{width:62px;height:62px}
+.scr.mushaf .microw .lvlchip{min-width:74px;justify-content:center}

@@ -591,20 +591,17 @@ function recScreen() {
   app.innerHTML = `<div class="scr mushaf">
   ${mushafBar()}
   ${pageCard('rec')}
-  <div class="feed" id="feed" style="min-height:20px"></div>
-  <div class="cap" id="cap">${rec ? 'بسمّع… اضغط إنهاء لما تخلص' : 'اضغط على المايك وابدأ التسميع'}</div>
-  <div class="microw" style="justify-content:space-between">
+  <div class="feed" id="feed" style="min-height:0"></div>
+  <div class="microw" style="justify-content:center;gap:30px">
     <button class="mic ${rec ? 'rec' : ''}" id="mic" aria-label="${rec ? 'إنهاء' : 'ابدأ'}">${IC.mic}</button>
-    <div style="display:flex;gap:8px;align-items:center">
-      <button class="lvlchip" id="lvl">${LVLN[LVL()]}</button>
-      ${rec ? `<button class="btn ghost sm" id="stop" style="width:auto;padding:9px 18px">إنهاء ■</button>` : ''}
-    </div>
+    <button class="lvlchip" id="lvl">${LVLN[LVL()]}</button>
+    <button class="endpill ${rec ? 'on' : ''}" id="stop" ${rec ? '' : 'disabled'}>إنهاء<span class="dot"></span></button>
   </div>
   </div>`;
   barWire(); paintModel(); paintFeed(); fitLines();
   document.getElementById('mic').onclick = () => { if (S.rec) stopRec(); else startRec(); };
   document.getElementById('lvl').onclick = cycleLevel;
-  const st = document.getElementById('stop'); if (st) st.onclick = () => stopRec();
+  const st = document.getElementById('stop'); if (st) st.onclick = () => { if (S.rec) stopRec(); };
 }
 function paintStatus() {
   const c = document.getElementById('cap'); if (!c || !S.rec) return;
