@@ -299,6 +299,7 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.mash .pseek{height:5px;margin:6px 0 7px;background:rgba(217,185,112,.14)}
 .scr.mash .pseek i{min-width:14px;background:linear-gradient(270deg,var(--gold3),var(--gold2));box-shadow:0 0 8px rgba(217,185,112,.35)}
 .scr.mash .pseek b{width:11px;height:11px}
+.scr.mash .ptimes span{direction:ltr;unicode-bidi:isolate;display:inline-block}
 .scr.mash .ptimes{font-size:11px;line-height:1.2;margin-top:4px;color:rgba(226,238,230,.58);display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
 .scr.mash .pctl{margin-top:4px;gap:22px}
 .scr.mash .pctl .rnd{width:26px;height:26px;border:0;background:#153f39;color:#c6d0ca}

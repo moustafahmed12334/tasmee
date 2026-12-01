@@ -716,7 +716,7 @@ function mashScreen() {
   </div>
   <div class="card player">
     <div class="pseek" id="seek"><i id="sfill"></i><b id="sknob"></b></div>
-    <div class="ptimes"><span id="tcur">٠:٠٠</span><span id="tdur">٠:٠٠</span></div>
+    <div class="ptimes"><span id="tcur" dir="ltr">٠:٠٠</span><span id="tdur" dir="ltr">٠:٠٠</span></div>
     <div class="pctl">
       <button class="rnd" id="next" aria-label="الآية التالية">${IC.next}</button>
       <button class="play" id="play" aria-label="تشغيل">${IC.play}</button>
@@ -732,7 +732,7 @@ function mashScreen() {
   document.getElementById('play').onclick = () => { if (S.player && S.player.playing) mashPause(); else mashPlay(); };
   document.getElementById('prev').onclick = () => { S.msh.i = Math.max(0, S.msh.i - 1); mashScreen(); };
   document.getElementById('next').onclick = () => { S.msh.i = Math.min(S.ayahs.length - 1, S.msh.i + 1); mashScreen(); };
-  document.getElementById('rate').onclick = () => { const r = [1.5, 1.25, 1, 0.75]; const cur = S.player ? S.player.rate : 1.5; const nx = r[(r.indexOf(cur) + 1) % r.length]; if (S.audio) S.audio.playbackRate = nx; if (S.player) S.player.rate = nx; document.getElementById('rate').textContent = A2(String(nx)) + '×'; };
+  document.getElementById('rate').onclick = () => { const r = [1, 1.5, 1.25, 0.75]; const cur = S.player ? S.player.rate : 1; const nx = r[(r.indexOf(cur) + 1) % r.length]; if (S.audio) S.audio.playbackRate = nx; if (S.player) S.player.rate = nx; document.getElementById('rate').textContent = A2(String(nx)) + '×'; };
   document.querySelectorAll('.rrow').forEach(r => r.onclick = () => { S.mshRec = r.dataset.k; ls.set('reciter', S.mshRec); mashScreen(); });
   paintPlayer();
 }
@@ -741,8 +741,8 @@ function mashPlay() {
   stopAudio();
   const url = `https://everyayah.com/data/${S.mshRec}/${pad3(a.s)}${pad3(a.n)}.mp3`;
   const au = new Audio(url); S.audio = au;
-  S.player = { playing: true, t: 0, d: 0, rate: 1.5 };
-  au.playbackRate = 1.5;
+  S.player = { playing: true, t: 0, d: 0, rate: 1 };
+  au.playbackRate = 1;
   au.onloadedmetadata = () => { if (S.player) { S.player.d = au.duration || 0; paintPlayer(); } };
   au.ontimeupdate = () => { if (S.player) { S.player.t = au.currentTime; paintPlayer(); } };
   au.onended = () => { if (S.msh.i < S.ayahs.length - 1) { S.msh.i++; mashScreen(); mashPlay(); } else { S.player = { playing: false, t: 0, d: 0, rate: 1 }; paintPlayer(); } };
@@ -752,7 +752,7 @@ function mashPlay() {
 }
 function mashPause() { if (S.audio) S.audio.pause(); if (S.player) S.player.playing = false; paintPlayer(); }
 function paintPlayer() {
-  const p = S.player || { playing: false, t: 0, d: 0, rate: 1.5 };
+  const p = S.player || { playing: false, t: 0, d: 0, rate: 1 };
   const pl = document.getElementById('play'); if (pl) pl.innerHTML = p.playing ? IC.pause : IC.play;
   const f = document.getElementById('sfill'), k = document.getElementById('sknob');
   const pc = p.d ? Math.min(100, 100 * p.t / p.d) : 0;
