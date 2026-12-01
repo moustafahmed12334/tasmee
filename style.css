@@ -387,7 +387,7 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.mushaf.rec .microw .lvlchip{min-width:74px;justify-content:center}
 
 /* medallion: circle and digit as separate layers so the digit can never fall out of the ring */
-.scr.mushaf .qtext .num{display:inline-block;position:relative;width:1.25em;height:1.25em;font-size:.52em;font-weight:700;color:#f5e0ab;vertical-align:.10em;margin:0 .16em;border:0;background:none}
+.scr.mushaf .qtext .num{display:inline-block;position:relative;width:1.36em;height:1.36em;font-size:.54em;font-weight:700;color:#f5e0ab;vertical-align:.10em;margin:0 .16em;border:0;background:none}
 .scr.mushaf .qtext .num i{position:absolute;inset:0;border:1px solid rgba(206,175,110,.95);border-radius:50%;background:rgba(217,185,112,.09)}
 .scr.mushaf .qtext .num u{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;line-height:1;text-decoration:none;font-family:Cairo,sans-serif;font-weight:700}
 /* التسميع: controls sit fully below the card */

@@ -652,20 +652,30 @@ function sheikhNote(items) {
   return noteClean(parts.join(' '));
 }
 function showResult() {
+  const D = S.resDemo || null;
+  let okN, total, sc, items, a0, a1, note;
+  if (D) {
+    okN = D.okN; total = D.total; sc = D.sc; a0 = D.a0; a1 = D.a1; note = D.note;
+    items = D.rows.map(r => ({ a: { n: r.n }, w: { t: r.w }, m: { st: r.st || 'wrong', heard: r.h }, tag: r.tag }));
+  } else {
   const heard = S.live.heard.join(' ');
   const marks = S.live.marks.map(r => r.map(m => m || { st: 'missing' }));
   const flat = S.live.flat; const words = flat.map(f => marks[f.ai][f.wi]);
-  const okN = words.filter(w => w.st === 'ok' || w.st === 'close').length;
-  const sc = words.length ? Math.round(100 * okN / words.length) : 0;
-  const items = [];
+  okN = words.filter(w => w.st === 'ok' || w.st === 'close').length;
+  total = words.length;
+  sc = words.length ? Math.round(100 * okN / words.length) : 0;
+  items = [];
   S.ayahs.forEach((a, ai) => a.w.forEach((w, wi) => { const m = marks[ai][wi]; if (m.st === 'wrong' || m.st === 'missing') items.push({ a, w, m, tag: errTag(m, w) }); }));
+  a0 = S.ayahs[0] ? S.ayahs[0].n : 1; a1 = S.ayahs.at(-1).n;
+  }
   const name = sname(S.curSurah);
-  const a0 = S.ayahs[0] ? S.ayahs[0].n : 1, a1 = S.ayahs.at(-1).n;
-  const rules = {}; items.forEach(e => e.w.r.forEach(c => { if (TJ[c] && TJ[c][1] !== 'silent') rules[c] = (rules[c] || 0) + 1; }));
-  const h = ls.get('hist', []);
-  h.unshift({ day: new Date().toDateString(), d: today(), name, s: S.curSurah, a: a0, b: a1, score: sc, words: words.length, rules, weak: items.slice(0, 12).map(x => x.w.t) });
-  ls.set('hist', h.slice(0, 400));
-  const taskMsg = completeTask(sc);
+  if (!D) {
+    const rules = {}; items.forEach(e => e.w.r.forEach(c => { if (TJ[c] && TJ[c][1] !== 'silent') rules[c] = (rules[c] || 0) + 1; }));
+    const h = ls.get('hist', []);
+    h.unshift({ day: new Date().toDateString(), d: today(), name, s: S.curSurah, a: a0, b: a1, score: sc, words: total, rules, weak: items.slice(0, 12).map(x => x.w.t) });
+    ls.set('hist', h.slice(0, 400));
+  }
+  const taskMsg = D ? '' : completeTask(sc);
   S.revealed = true;
   const multi = S.page && S.page.surahs.length > 1;
   const rows = items.slice(0, 40).map(x => `<div class="mist">
@@ -677,13 +687,13 @@ function showResult() {
   ${simpleBar('النتيجة', `سورة ${name} · صفحة ${A2(S.pageNum)} · الآيات ${A2(a0)}–${A2(a1)}`)}
   <div class="card scorecard">
     <div class="bigscore">${A2(sc)}<i>٪</i></div>
-    <div class="sub">${A2(okN)} كلمة صحيحة من ${A2(words.length)}</div>
+    <div class="sub">${A2(okN)} كلمة صحيحة من ${A2(total)}</div>
     <div class="bar2"><i style="width:${sc}%"></i></div>
     <div class="meta">${items.length ? (items.length === 1 ? 'ملاحظة واحدة بحسب ترتيب الآيات' : A2(items.length) + ' ملاحظات بحسب ترتيب الآيات') : 'مفيش ملاحظات، ما شاء الله'}</div>
   </div>
   ${taskMsg ? `<div class="card tight"><div class="cap" style="color:var(--gold2)">${taskMsg}</div></div>` : ''}
   ${items.length ? `<div class="hd rshd">الملاحظات</div><div class="card notescard">${rows}</div>` : ''}
-  <div class="sheikh"><div class="hd">ملاحظة الشيخ</div><p>${esc(sheikhNote(items))}</p></div>
+  <div class="sheikh"><div class="hd">ملاحظة الشيخ</div><p>${esc(note || sheikhNote(items))}</p></div>
   <div class="btnrow rbtns"><button class="btn ghost" id="again">أعد ${IC.redo}</button><button class="btn" id="next">التالي ${A2(S.pageNum + 1)} ${IC.chev}</button></div>
   </div>`;
   backWire();
@@ -874,7 +884,20 @@ if (/^#dbg=/.test(location.hash) && /^(localhost|127\.0\.0\.1)$/.test(location.h
         k++; L.marks[ai][wi] = seed[k] || { st: 'ok' };
       }
       L.heard = ['إن الذين كفروا سواء عليهم'];
-      if (mres) { S.revealed = true; return showResult(); }
+      if (mres) {
+        S.revealed = true;
+        if (mres[1] === '3') S.resDemo = {
+          a0: 6, a1: 16, sc: 97, okN: 133, total: 172,
+          rows: [
+            { n: 9, w: 'مَرَضٌ', h: 'مَرْضًا', tag: 'الحركة' },
+            { n: 10, w: 'أَلَمْ', h: 'لَمْ تُسْمَع', st: 'missing', tag: 'كلمة ناقصة' },
+            { n: 12, w: 'يَشْعُرُونَ', h: 'يَشْعُرُونَ', tag: 'حرف المدّ' },
+            { n: 15, w: 'يَسْتَهْزِئُ', h: 'يَسْتَهْزِي', tag: 'الهمزة' },
+          ],
+          note: 'أحسنت، أعد الآية ١٥ ببطء، وانتبه لهمزة «يستهزئ» ثم لمدّ «يشعرون» في الآية ١٢.',
+        };
+        return showResult();
+      }
       L.pos = 21; S.rec = { state: 'recording' }; S.t0 = Date.now(); recScreen(); paintLive(); return;
     }
     mushafScreen();
