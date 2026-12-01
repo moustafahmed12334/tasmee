@@ -117,14 +117,34 @@ export function tjAyah(text) {
   return groups.map(cs => {
     const plain = cs.map(x => x.ch).join('');
     const rules = [...new Set(cs.map(x => x.r).filter(Boolean))];
-    let html = ''; let j = 0;
+    // A colour span is its own text run: if the colour changes where two letters join, the join
+    // breaks and the word reads as separate clusters. A colour may only change where the letter
+    // before it does not join forward, and never before a haraka (a mark needs its base letter).
+    const NOJOIN = new Set(['ا', 'أ', 'إ', 'آ', 'ٱ', 'د', 'ذ', 'ر', 'ز', 'و', 'ؤ', 'ة', 'ى', 'ء']);
+    const ARAB = /[\u0620-\u064A\u066E-\u06D3\u06FA-\u06FF]/;
+    const MARK = /[\u064B-\u0652\u0670\u06D6-\u06ED]/;
+    const segs = []; let j = 0;
     while (j < cs.length) {
       const k = cs[j].r; let k2 = j + 1;
       while (k2 < cs.length && cs[k2].r === k) k2++;
-      const seg = cs.slice(j, k2).map(x => x.ch).join('');
-      html += k ? `<span class="tj tj-${(TJ[k] || [, 'x'])[1]}">${seg}</span>` : seg;
+      segs.push({ k, t: cs.slice(j, k2).map(x => x.ch).join('') });
       j = k2;
     }
+    const merged = [];
+    for (const sg of segs) {
+      if (merged.length) {
+        const prev = merged[merged.length - 1];
+        const pc = [...prev.t], sc = [...sg.t];
+        let li = pc.length - 1; while (li >= 0 && MARK.test(pc[li])) li--;
+        let fi = 0; while (fi < sc.length && MARK.test(sc[fi])) fi++;
+        const lastCh = li >= 0 ? pc[li] : '';
+        const firstCh = fi < sc.length ? sc[fi] : '';
+        if ((ARAB.test(lastCh) && !NOJOIN.has(lastCh) && ARAB.test(firstCh)) || MARK.test(sc[0] || '')) { prev.t += sg.t; continue; }
+      }
+      merged.push({ k: sg.k, t: sg.t });
+    }
+    let html = '';
+    for (const sg of merged) html += sg.k ? `<span class="tj tj-${(TJ[sg.k] || [, 'x'])[1]}">${sg.t}</span>` : sg.t;
     return { plain, html, rules };
   }).filter(w => norm(w.plain));
 }

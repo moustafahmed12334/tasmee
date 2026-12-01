@@ -341,7 +341,9 @@ function fitLines() {
     const w = l.getBoundingClientRect().width; l.style.width = pw;
     if (w > cw + 0.5) minR = Math.min(minR, cw / w);
   });
-  if (minR < 1) q.style.setProperty('--qfs', Math.max(12, Math.floor(base * minR)) + 'px');
+  // let the page grow to fill the line width like r8 does: smaller word gaps, denser line
+  const grow = Math.min(Math.max(minR, 1), 1.09);
+  q.style.setProperty('--qfs', Math.max(12, Math.floor(base * Math.min(minR, grow))) + 'px');
   // the page must fill the card: the line pitch follows the card height (0.82 is the r8 proportion
   // at 364x765), never a fixed 30.33px, so no dead band appears on taller screens
   const pt = parseFloat(getComputedStyle(q).paddingTop) || 0;
