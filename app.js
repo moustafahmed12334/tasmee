@@ -1,5 +1,7 @@
 import { norm, align, alignLive, score, TJ, tjAyah, tjcWord, stripBism } from './core.js';
 const MODEL = 'nael239/tasme3-whisper-base-ar-quran-web';
+// Web build: look only. Nothing may download or wait: no ASR model, no tajweed model, no CDN.
+const NO_MODEL = true;
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -107,6 +109,7 @@ async function loadPageLegacy(n) {
 }
 // ---------- model ----------
 async function ensureModel() {
+  if (NO_MODEL) { S.model = { state: 'off', pct: 0 }; return Promise.reject(new Error('no-model')); }
   if (S.asr) return S.asr;
   if (S.model.state === 'loading') return S.modelP;
   S.model = { state: 'loading', pct: 0 };
@@ -128,6 +131,7 @@ const QML_AR = 'هذا المعلّم القرآني نموذج ذكاء اصط�
 const QML_EN = 'This Quranic Teacher is an artificial-intelligence model that may make mistakes. It is intended for assistance only and must not be relied upon. It is not a replacement for a proficient, authorized teacher, because the Quran is only received through oral transmission (mushafahah).';
 S.tj = { state: 'idle', pct: 0 };
 async function ensureTajweed() {
+  if (NO_MODEL) { S.tj = { state: 'off', pct: 0 }; return Promise.reject(new Error('no-model')); }
   if (S.tjAsr) return S.tjAsr;
   if (S.tj.state === 'loading') return S.tjP;
   S.tj = { state: 'loading', pct: 0 };
@@ -152,7 +156,8 @@ function tjErrText(m) {
 }
 function paintModel() {
   const el = $('#mstat'); if (!el) return; const m = S.model; let h = ''; const quiet = el.dataset.quiet === '1';
-  if (m.state === 'loading') h = `جاري تحميل نموذج التصحيح… ${A2(m.pct)}٪`;
+  if (m.state === 'off') h = '';
+  else if (m.state === 'loading') h = `جاري تحميل نموذج التصحيح… ${A2(m.pct)}٪`;
   else if (m.state === 'error') h = `فشل تحميل النموذج <button class="linkbtn" id="retryModel">إعادة المحاولة</button>`;
   else if (m.state === 'ready') {
     if (!tjOn()) h = 'النموذج جاهز';
@@ -271,7 +276,6 @@ function mushafScreen() {
   barWire(); navWire(); paintModel(); fitLines();
   document.getElementById('mic').onclick = () => startRec();
   document.getElementById('lvl').onclick = cycleLevel;
-  ensureModel().catch(() => {});
 }
 function cycleLevel() { const l = LVL() % 3 + 1; ls.set('lvl', l); const e = document.getElementById('lvl'); if (e) e.textContent = LVLN[l]; }
 function go(t) { ({ mushaf: () => openPage(S.pageNum), hifz: hifzScreen, mash: mashScreen })[t](); window.scrollTo(0, 0); }
@@ -436,6 +440,7 @@ function askJump(kind, msg, keepBuf) {
 async function startRec() {
   const WMODE = ls.get('wm', false);
   if (WMODE && !S.tjStream) { const c = $('#cap'); if (c) c.textContent = 'استنى نموذج الكلمة الفورية يخلص تحميل الأول…'; ensureTajweed().catch(() => {}); return; }
+  if (NO_MODEL) { const c = $('#cap'); if (c) c.textContent = 'التصحيح بالصوت هيشتغل بعد ما نخلّص الشكل'; return; }
   if (!WMODE && S.model.state !== 'ready') { const c = $('#cap'); if (c) c.textContent = 'استنى النموذج يخلص تحميل الأول…'; ensureModel().catch(() => {}); return; }
   resetLive();
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
