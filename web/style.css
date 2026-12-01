@@ -22,13 +22,13 @@ h1,h2,h3,p{margin:0}
 button{font-family:inherit;cursor:pointer}
 
 /* ---- top bar ---- */
-.bar{display:flex;align-items:center;gap:8px;padding:2px 2px 0}
-.ibtn{width:38px;height:38px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.045);color:var(--gold2);display:grid;place-items:center;padding:0}
+.bar{display:flex;align-items:center;gap:6px;padding:2px 2px 0}
+.ibtn{width:35px;height:35px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.045);color:var(--gold2);display:grid;place-items:center;padding:0}
 .ibtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ibtn:active{background:rgba(217,185,112,.18)}
 .ibtn.on{background:rgba(217,185,112,.18);border-color:var(--line2);color:var(--gold2)}
 .tools{display:flex;align-items:center;gap:7px;margin-inline-end:auto}
-.pill{border-radius:999px;padding:0 14px;height:38px;display:grid;place-items:center;font-size:14px;font-weight:600;border:1px solid var(--line2);background:rgba(217,185,112,.08);color:var(--gold2)}
+.pill{border-radius:999px;padding:0 12px;height:35px;display:grid;place-items:center;font-size:14px;font-weight:600;border:1px solid var(--line2);background:rgba(217,185,112,.08);color:var(--gold2)}
 .pill.off{opacity:.45}
 .fsize{width:22px;text-align:center;font-size:15px;font-weight:700;color:var(--gold2)}
 .back-ibtn svg{transform:none}
@@ -37,7 +37,7 @@ button{font-family:inherit;cursor:pointer}
 .titles span{font-size:12px;color:var(--mut)}
 
 /* ---- mushaf page ---- */
-.page{background:linear-gradient(180deg,var(--page),#0c2a23);border:1px solid var(--line);border-radius:20px;padding:12px 14px 10px;display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+.page{background:linear-gradient(180deg,var(--page),#0c2a23);border:1px solid var(--line);border-radius:20px;padding:10px 14px 8px;display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
 .page-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--gold);padding:0 2px 6px;border-bottom:1px solid rgba(216,186,116,.10)}
 .page-hd .sn{font-size:16px;font-weight:700;color:var(--gold2);letter-spacing:.3px}
 .page-hd .orn{font-size:15px;color:var(--gold3);background:none;border:0;padding:0 2px}
@@ -53,7 +53,7 @@ button{font-family:inherit;cursor:pointer}
 .qtext .w.tjn{box-shadow:0 0 0 1px rgba(88,184,232,.55) inset}
 .tj-madd{color:var(--madd)}.tj-qalq{color:var(--qalq)}.tj-ghunna{color:var(--ghunna)}.tj-ikhfa{color:var(--ikhfa)}
 .tj-idgham{color:var(--idgham)}.tj-iqlab{color:var(--iqlab)}.tj-silent{color:var(--silent)}
-.page-ft{display:flex;align-items:center;justify-content:center;gap:26px;padding-top:6px;border-top:1px solid rgba(216,186,116,.10);color:var(--gold2);font-size:15px}
+.page-ft{display:flex;align-items:center;justify-content:center;gap:26px;padding-top:4px;border-top:1px solid rgba(216,186,116,.10);color:var(--gold2);font-size:15px}
 .page-ft button{background:none;border:0;color:var(--gold2);font-size:20px;padding:0 8px;line-height:1}
 .page-ft .pg{font-weight:700;min-width:28px;text-align:center}
 .progline{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--mut);padding-top:6px;border-top:1px solid rgba(216,186,116,.10)}
@@ -61,7 +61,7 @@ button{font-family:inherit;cursor:pointer}
 .progline .track i{display:block;height:100%;background:linear-gradient(90deg,var(--gold3),var(--gold2));width:0;transition:width .3s}
 
 /* ---- legend ---- */
-.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 13px;background:rgba(255,255,255,.028);border:1px solid rgba(255,255,255,.05);border-radius:14px;padding:8px 10px;font-size:10.5px;color:var(--mut)}
+.legend{display:flex;flex-wrap:nowrap;justify-content:center;gap:0 9px;background:rgba(255,255,255,.028);border:1px solid rgba(255,255,255,.05);border-radius:14px;padding:6px 7px;font-size:9px;color:var(--mut);overflow:hidden}
 .legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .legend i{width:6px;height:6px;border-radius:50%;display:inline-block}
 
@@ -69,17 +69,18 @@ button{font-family:inherit;cursor:pointer}
 .microw{display:flex;align-items:center;justify-content:center;gap:22px;padding:2px 0 0}
 .lvlchip{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--mut);border-radius:999px;padding:7px 16px;font-size:13px}
 .lvlchip b{color:var(--gold2);font-weight:600}
-.mic{width:66px;height:66px;flex:none;border-radius:50%;border:1px solid var(--gold3);background:radial-gradient(circle at 50% 32%,#f6e3a8,#d0a63c 58%,#96701f);display:grid;place-items:center;box-shadow:0 0 0 6px rgba(217,185,112,.07),0 6px 22px rgba(0,0,0,.35);position:relative}
+.mic{width:48px;height:48px;flex:none;border-radius:50%;border:1px solid var(--gold3);background:radial-gradient(circle at 50% 32%,#f6e3a8,#d0a63c 58%,#96701f);display:grid;place-items:center;box-shadow:0 0 0 6px rgba(217,185,112,.07),0 6px 22px rgba(0,0,0,.35);position:relative}
 .mic svg{width:26px;height:26px;fill:#1a1405}
 .mic.rec{background:radial-gradient(circle at 50% 32%,#f6e3a8,#d0a63c 58%,#96701f)}
 .mic.rec::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid rgba(217,185,112,.5);animation:pulse 1.8s ease-out infinite}
 @keyframes pulse{0%{transform:scale(.92);opacity:.9}70%{transform:scale(1.28);opacity:0}100%{opacity:0}}
 .mic[disabled]{opacity:.6}
 .cap{color:var(--mut);font-size:12px;text-align:center;line-height:1.7}
+.cap:empty{display:none}
 
 /* ---- bottom nav ---- */
-.nav{margin-top:auto;display:flex;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);border-radius:18px;padding:5px}
-.nav button{flex:1;background:none;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border-radius:14px;font-size:11px;font-weight:600}
+.nav{margin-top:auto;display:flex;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);border-radius:18px;padding:4px}
+.nav button{flex:1;background:none;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 4px;border-radius:14px;font-size:11px;font-weight:600}
 .nav button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .nav button.on{color:var(--gold2);background:rgba(217,185,112,.13);box-shadow:0 0 0 1px rgba(217,185,112,.22) inset}
 

@@ -47,6 +47,7 @@ const LVLN = { 1: 'متساهل', 2: 'عادي', 3: 'متشدد' };
 const LVLD = { 1: 'الكلمات بس: غلط أو ناقصة أو قفز، من غير ملاحظات نطق', 2: 'الكلمات + حرف اتنطق غلط أو ناقص + مد ناقص أو متغيّر', 3: 'كل ملاحظات النطق اللي التطبيق يقدر يكتشفها (حروف، حركات، حروف المد وأماكن القلقلة) بحساسية أعلى، وفيه احتمال تنبيهات غلط. مش بيقيس طول المد ولا الغنة' };
 const tjFilter = (n) => { const l = LVL(); if (l === 1) return []; if (l === 3) return n; return n.filter(x => x.kind === 'letter' || x.kind === 'madd'); };
 const FS = [26, 28, 30, 32, 35];
+const MUSHAF_K = 0.5;
 const fsIdx = () => Math.max(0, FS.indexOf(S.font) < 0 ? 2 : FS.indexOf(S.font));
 
 // ---------- data ----------
@@ -150,7 +151,7 @@ function tjErrText(m) {
   return 'نموذج التجويد مش شغال: ' + m;
 }
 function paintModel() {
-  const el = $('#mstat'); if (!el) return; const m = S.model; let h = '';
+  const el = $('#mstat'); if (!el) return; const m = S.model; let h = ''; const quiet = el.dataset.quiet === '1';
   if (m.state === 'loading') h = `جاري تحميل نموذج التصحيح… ${A2(m.pct)}٪`;
   else if (m.state === 'error') h = `فشل تحميل النموذج <button class="linkbtn" id="retryModel">إعادة المحاولة</button>`;
   else if (m.state === 'ready') {
@@ -159,7 +160,7 @@ function paintModel() {
     else if (S.tj.state === 'loading') h = `جاري تحميل نموذج التجويد… ${A2(S.tj.pct)}٪`;
     else if (S.tj.state === 'error') h = `${esc(tjErrText(S.tj.msg)).slice(0, 90)} <button class="linkbtn" id="retryTj">إعادة</button>${/missing/.test(String(S.tj.msg)) && window.TasmeeNative ? ' <button class="linkbtn" id="redlTj">تحميل النماذج من الأول</button>' : ''}`;
   }
-  el.innerHTML = h;
+  el.innerHTML = quiet && m.state === 'ready' ? '' : h;
   const r = $('#retryModel'); if (r) r.onclick = () => { S.model.state = 'idle'; ensureModel().catch(() => {}); };
   const rt = $('#retryTj'); if (rt) rt.onclick = () => { S.tj = { state: 'idle', pct: 0 }; S.tjP = null; ensureTajweed().catch(() => {}); paintModel(); };
   const rd = $('#redlTj'); if (rd) rd.onclick = () => { try { window.TasmeeNative.redownload(); } catch {} };
@@ -264,7 +265,7 @@ function mushafScreen() {
   ${pageCard('read')}
   ${legendHTML()}
   <div class="microw"><button class="mic" id="mic" aria-label="ابدأ التسميع">${IC.mic}</button><button class="lvlchip" id="lvl">${LVLN[LVL()]}</button></div>
-  <div class="cap" id="mstat"></div>
+  <div class="cap" id="mstat" data-quiet="1"></div>
   ${navHTML('mushaf')}
   </div>`;
   barWire(); navWire(); paintModel(); fitLines();
@@ -330,10 +331,14 @@ function paintLive() { const el = $('#qt'); if (el) el.innerHTML = ayahHTML(S.li
 // shrink the page font just enough that the widest printed line fits the card
 function fitLines() {
   const q = document.getElementById('qt'); if (!q) return;
-  q.style.setProperty('--qfs', S.font + 'px');
+  // r8 proportion: the mushaf text sits at half the slider value (30 -> 15px), same line pitch as the mockup
+  const base = Math.max(12, Math.round(S.font * MUSHAF_K));
+  q.style.setProperty('--qfs', base + 'px');
   let minR = 1;
   q.querySelectorAll('.qline').forEach(l => { if (l.scrollWidth > l.clientWidth && l.clientWidth > 0) minR = Math.min(minR, l.clientWidth / l.scrollWidth); });
-  if (minR < 1) q.style.setProperty('--qfs', Math.max(17, Math.floor(S.font * minR)) + 'px');
+  if (minR < 1) q.style.setProperty('--qfs', Math.max(12, Math.floor(base * minR)) + 'px');
+  // the webfont is wider than the fallback: measure again once it is really loaded
+  if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
 }
 function pushSegment(pcm) {
   const L = S.live; L.pending++; paintStatus();
