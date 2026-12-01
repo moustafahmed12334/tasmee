@@ -566,15 +566,36 @@ function errTag(m, w) {
   if (m.tj && m.tj.length) return m.tj[0].kind === 'harakah' ? 'الحركة' : 'الحرف';
   return 'الحرف';
 }
+// Arabic-only text: strips latin fragments, turns digits into Arabic-Indic, collapses gaps.
+function noteClean(s) {
+  return String(s || '')
+    .replace(/[A-Za-z]+/g, ' ')
+    .replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d])
+    .replace(/[\u200B-\u200F\u202A-\u202E]/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\s+([،.:])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+// Bare word: no harakat/tatweel so a clipped glyph can never land in the note.
+function noteWord(t) { return noteClean(String(t || '').replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640\u200C\u200D\u08D3-\u08FF]/g, '')); }
 function sheikhNote(items) {
-  if (!items.length) return 'ما شاء الله، مفيش أخطاء ظاهرة في التسميع ده. كمّل على نفس المستوى، وسمّع لشيخك للتأكيد.';
-  const ayahs = [...new Set(items.map(x => x.a.n))].slice(0, 2);
-  const w0 = items[0].w.t.replace(/[\u064B-\u0652]/g, '');
-  let s = `أعد الآية ${ayahs.map(n => A2(n)).join(' و ')} ببطء، وانتبه لـ«${w0}»${items.length > 1 ? ' و' + (items.length - 1) + ' كلمة تانية' : ''}.`;
-  const tj = items.filter(x => x.m.tj && x.m.tj.length)[0];
-  if (tj) s += ` وخد بالك من ${tj.m.tj[0].text.split(':')[0]} في «${tj.w.t.replace(/[\u064B-\u0652]/g, '')}».`;
-  s += ' ده تقدير تقريبي من التطبيق، والمراجعة مع شيخك هي الأساس.';
-  return s;
+  const list = Array.isArray(items) ? items.filter(x => x && x.a && x.w) : [];
+  if (!list.length) return noteClean('ما شاء الله، مفيش أخطاء ظاهرة في التسميع ده. كمّل على نفس المستوى، وسمّع لشيخك للتأكيد.');
+  const ayahs = [...new Set(list.map(x => x.a.n))].slice(0, 2);
+  const w0 = noteWord(list[0].w.t);
+  const rest = list.length - 1;
+  const restTxt = rest === 0 ? '' : rest === 1 ? '، وكمان كلمة تانية' : rest === 2 ? '، وكمان كلمتين تانيتين' : '، وكمان ' + A2(rest) + ' كلمات تانية';
+  const parts = [];
+  parts.push('أعد ' + (ayahs.length > 1 ? 'الآيات ' : 'الآية ') + ayahs.map(n => A2(n)).join(' و ') + ' ببطء، وانتبه لـ«' + w0 + '»' + restTxt + '.');
+  const tj = list.filter(x => x.m && x.m.tj && x.m.tj.length)[0];
+  if (tj) {
+    const kind = noteWord(String((tj.m.tj[0] && tj.m.tj[0].text) || '').split(':')[0]);
+    const word = noteWord(tj.w.t);
+    if (kind && word) parts.push('وخد بالك من ' + kind + ' في «' + word + '».');
+  }
+  parts.push('والتقدير تقريبي من التطبيق، والمراجعة مع شيخك هي الأساس.');
+  return noteClean(parts.join(' '));
 }
 function showResult() {
   const heard = S.live.heard.join(' ');
@@ -603,11 +624,11 @@ function showResult() {
     <div class="bigscore">${A2(sc)}<i>٪</i></div>
     <div class="sub">${A2(okN)} كلمة صحيحة من ${A2(words.length)}</div>
     <div class="bar2"><i style="width:${sc}%"></i></div>
-    <div class="meta">${items.length ? A2(items.length) + ' ملاحظات بحسب ترتيب الآيات' : 'مفيش ملاحظات، ما شاء الله'}</div>
+    <div class="meta">${items.length ? (items.length === 1 ? 'ملاحظة واحدة بحسب ترتيب الآيات' : A2(items.length) + ' ملاحظات بحسب ترتيب الآيات') : 'مفيش ملاحظات، ما شاء الله'}</div>
   </div>
   ${taskMsg ? `<div class="card tight"><div class="cap" style="color:var(--gold2)">${taskMsg}</div></div>` : ''}
   ${items.length ? `<div class="hd" style="margin:2px 4px -2px">الملاحظات</div><div class="card">${rows}</div>` : ''}
-  <div class="sheikh"><div class="hd">ملاحظة الشيخ</div><p>${sheikhNote(items)}</p></div>
+  <div class="sheikh"><div class="hd">ملاحظة الشيخ</div><p>${esc(sheikhNote(items))}</p></div>
   <div class="btnrow stickybtm"><button class="btn ghost" id="again">أعد ↺</button><button class="btn" id="next">التالي ←</button></div>
   <div class="tiny">التصحيح تلقائي وتقريبي، ومش بديل عن شيخ. <button class="linkbtn" id="abt">تنبيه مهم</button></div>
   </div>`;
@@ -787,16 +808,19 @@ if (/^#dbg=/.test(location.hash) && /^(localhost|127\.0\.0\.1)$/.test(location.h
     if (mode === 'mash') return mashScreen();
     if (mode === 'set') return settingsScreen();
     if (mode === 'hifz') return hifzScreen();
-    if (mode === 'rec' || mode === 'result') {
+    const mres = /^result(tj|0|1|3)$/.exec(mode);
+    if (mode === 'rec' || mres) {
+      const seed = !mres || mres[1] === '3'
+        ? { 14: { st: 'wrong', heard: 'قُلُوبِهِمْ' }, 30: { st: 'missing' }, 52: { st: 'wrong', heard: 'يُؤْمِنُونَ' } }
+        : mres[1] === '1' ? { 9: { st: 'wrong', heard: 'عَلِيمٌ' } }
+        : mres[1] === 'tj' ? { 4: { st: 'wrong', heard: 'كُفُوًا', tj: [{ kind: 'madd', text: 'مد طبيعي (٢ حركات): المد اتنطق مختلف' }] }, 6: { st: 'missing' } }
+        : {};
       resetLive(); const L = S.live; let k = 0;
       for (let ai = 0; ai < S.ayahs.length; ai++) for (let wi = 0; wi < S.ayahs[ai].w.length; wi++) {
-        k++; L.marks[ai][wi] = { st: 'ok' };
-        if (k === 14) L.marks[ai][wi] = { st: 'wrong', heard: 'قُلُوبِهِمْ' };
-        if (k === 30) L.marks[ai][wi] = { st: 'missing' };
-        if (k === 52) L.marks[ai][wi] = { st: 'wrong', heard: 'يُؤْمِنُونَ' };
+        k++; L.marks[ai][wi] = seed[k] || { st: 'ok' };
       }
       L.heard = ['إن الذين كفروا سواء عليهم'];
-      if (mode === 'result') { S.revealed = true; return showResult(); }
+      if (mres) { S.revealed = true; return showResult(); }
       L.pos = 21; S.rec = { state: 'recording' }; S.t0 = Date.now(); recScreen(); paintLive(); return;
     }
     mushafScreen();
