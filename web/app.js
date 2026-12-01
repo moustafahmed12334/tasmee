@@ -268,7 +268,6 @@ function mushafScreen() {
   app.innerHTML = `<div class="scr mushaf">
   ${mushafBar()}
   ${pageCard('read')}
-  ${legendHTML()}
   <div class="microw"><button class="mic" id="mic" aria-label="ابدأ التسميع">${IC.mic}</button><button class="lvlchip" id="lvl">${LVLN[LVL()]}</button></div>
   <div class="cap" id="mstat" data-quiet="1"></div>
   ${navHTML('mushaf')}

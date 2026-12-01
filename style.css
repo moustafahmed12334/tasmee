@@ -193,7 +193,10 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .fi.warn{background:rgba(240,179,74,.10);color:var(--warn)}
 .fi.tj{background:rgba(88,184,232,.10);color:#8fd0f0}
 .tiny{font-size:10.5px;color:var(--mut);text-align:center;line-height:1.5}
-.scr:has(.scorecard) .tiny{display:none}   /* r9-2: the note line is not in the mockup; the notice lives in the menu */
+/* r9-2: caption under the buttons, tight gap above them */
+.scr:has(.scorecard) .sheikh{padding:13px 16px}
+.scr:has(.scorecard) .sheikh p{font-size:13.5px;line-height:2}
+.scr:has(.scorecard) .tiny{margin-top:6px;font-size:11px}
 .qml{font-size:16px;line-height:2;text-align:center;color:var(--ivory)}
 
 /* ===== mushaf screen: geometry measured from the approved r8 mockup (1080x2340 = 364x789 css, status bar 24) ===== */
