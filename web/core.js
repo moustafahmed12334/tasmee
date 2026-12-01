@@ -138,17 +138,23 @@ export const TJC = {
   madda_normal: 'n', madda_permissible: 'p', madda_necessary: 'm',
   madda_obligatory_monfasel: 'o', madda_obligatory_mottasel: 'o', madda_lazim: 'o',
   qalaqah: 'q',
+  idgham_mutajanisayn: 'd', idgham_mutaqaribayn: 'b',
+  'custom-alef-maksora': 's',
 };
 export function tjcWord(text) {
   const chars = []; const stack = []; let i = 0;
   while (i < text.length) {
-    if (text.startsWith('<rule class=', i)) {
-      const m = /^<rule class=([a-z_]+)>/.exec(text.slice(i, i + 40));
-      if (m) { stack.push(m[1]); i += m[0].length; continue; }
-    }
     if (text.startsWith('</rule>', i)) { if (stack.length) stack.pop(); i += 7; continue; }
-    const c = text[i];
-    if (c !== '<' && c !== '>') chars.push({ ch: c, r: stack.length ? stack[stack.length - 1] : '' });
+    if (text[i] === '<') {
+      const m = /^<rule\s+class=([^>]+)>/.exec(text.slice(i, i + 64));
+      if (m) { stack.push(m[1].trim()); i += m[0].length; continue; }
+      // any other markup: skip the whole tag so no latin tag text can reach the page
+      const gt = text.indexOf('>', i);
+      i = gt > i ? gt + 1 : i + 1;
+      continue;
+    }
+    if (text[i] === '>') { i++; continue; }
+    chars.push({ ch: text[i], r: stack.length ? stack[stack.length - 1] : '' });
     i++;
   }
   const plain = chars.map(x => x.ch).join('');
