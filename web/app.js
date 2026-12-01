@@ -40,7 +40,7 @@ const IC = {
 };
 
 const S = {
-  meta: null, page: null, pageNum: ls.get('page', 3), font: ls.get('font', 30), night: ls.get('night', false),
+  meta: null, page: null, pageNum: ls.get('page', 3), font: ls.get('font', 30), night: ls.get('night', true),
   full: false, revealed: true, tab: 'mushaf', fihTab: 'surah', fihJuz: null,
   model: { state: 'idle', pct: 0 }, asr: null, ayahs: [], curSurah: 1, live: null, rec: null,
   msh: { i: 0 }, audio: null, player: null, mshRec: ls.get('reciter', 'Husary_128kbps'),
