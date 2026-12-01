@@ -784,23 +784,19 @@ async function hifzScreen() {
 function settingsScreen() {
   const a = S.page && S.ayahs[0];
   const rec = RECITERS.find(r => r.k === S.mshRec) || RECITERS[0];
-  const prev = a ? a.w.slice(0, 9).map(w => w.html || esc(w.t)).join(' ') + ' …' : '…';
+  const prev = a ? a.w.slice(0, 7).map(w => w.html || esc(w.t)).join(' ') + ' …' : '…';
   app.innerHTML = `<div class="scr">${simpleBar('الإعدادات')}
-  <div class="card"><div class="lbl">معاينة</div><div class="qtext" style="font-size:${S.font}px;line-height:1.95;text-align:center;color:var(--ink)">${prev}</div></div>
+  <div class="card"><div class="qtext" style="font-size:${Math.min(S.font, 21)}px;line-height:1.75;text-align:center;color:var(--ink);max-height:76px;overflow:hidden">${prev}</div><div class="tiny" style="text-align:center;margin-top:2px">معاينة حجم الخط ${A2(fsIdx() + 1)}</div></div>
   <div class="card">
-    <div class="srow"><span class="t">حجم الخط</span><span style="display:flex;align-items:center;gap:4px"><button class="ibtn" id="fmin">${IC.minus}</button><span class="fsize">${A2(fsIdx() + 1)}</span><button class="ibtn" id="fplus">${IC.plus}</button></span></div>
-    <div class="srow"><span class="t">وضع ليلي<div class="s">ألوان أهدى للعين في الضلمة</div></span><div class="sw ${S.night ? 'on' : ''}" id="night"></div></div>
-    <div class="srow"><span class="t">تلوين التجويد<div class="s">ألوان أحكام التجويد في نص المصحف</div></span><div class="sw ${tjOn() ? 'on' : ''}" id="tjsw"></div></div>
+    <div class="srow"><span class="t">حجم الخط</span><span class="stepper"><button class="ibtn" id="fmin">${IC.minus}</button><span class="fsize">${A2(fsIdx() + 1)}</span><button class="ibtn" id="fplus">${IC.plus}</button></span></div>
+    <div class="srow"><span class="t">الوضع الليلي<div class="s">ألوان أهدى للعين في الضلمة</div></span><div class="sw ${S.night ? 'on' : ''}" id="night"></div></div>
+    <div class="srow"><span class="t">التجويد<div class="s">ألوان أحكام التجويد في نص المصحف</div></span><div class="sw ${tjOn() ? 'on' : ''}" id="tjsw"></div></div>
+    <div class="srow"><span class="t">المستوى</span><span class="lvl seg">${[1, 2, 3].map(v => `<button class="lv ${LVL() === v ? 'on' : ''}" data-v="${v}">${LVLN[v]}</button>`).join('')}</span></div>
+    <div class="srow"><span class="t">القارئ<div class="s">${rec.n}</div></span><select id="rc">${RECITERS.map(r => `<option value="${r.k}" ${r.k === S.mshRec ? 'selected' : ''}>${r.n}</option>`).join('')}</select></div>
   </div>
-  <div class="card"><div class="lbl">مستوى التصحيح</div><div class="lvl">${[1, 2, 3].map(v => `<button class="lv ${LVL() === v ? 'on' : ''}" data-v="${v}">${LVLN[v]}</button>`).join('')}</div><div class="cap" style="margin-top:8px;text-align:right" id="lvld">${LVLD[LVL()]}</div></div>
-  <div class="card"><div class="srow"><span class="t">القارئ<div class="s">${rec.n}</div></span></div><select id="rc">${RECITERS.map(r => `<option value="${r.k}" ${r.k === S.mshRec ? 'selected' : ''}>${r.n}</option>`).join('')}</select></div>
-  <div class="card">
-    <div class="srow"><span class="t">تصحيح كلمة بكلمة<div class="s">تجريبي: يصحّح كل كلمة وانت بتقرأ (بيحتاج نموذج التجويد)</div></span><div class="sw ${ls.get('wm', false) ? 'on' : ''}" id="wmt"></div></div>
-    <div class="srow"><span class="t">حالة النماذج</span><span class="cap" id="mstat" style="text-align:end;max-width:60%">…</span></div>
-    ${window.TasmeeNative ? '<button class="btn ghost sm" id="redl" style="margin-top:6px">إعادة تحميل النماذج من الأول</button>' : ''}
-  </div>
-  <div class="sheikh"><div class="hd">ملاحظة مهمة</div><p style="font-size:13px;line-height:1.9">التصحيح في التطبيق تلقائي وتقريبي، وممكن يغلط في كلمة أو يفوّتها، ومش بديل عن شيخ مجاز. <button class="linkbtn" id="abt">اقرأ التنبيه الكامل</button></p></div>
-  <div class="card"><button class="btn ghost sm" id="clr">مسح كل البيانات من الموبايل</button></div>
+  <div class="cap" style="margin:2px 6px 10px">${LVLD[LVL()]}</div>
+  <div class="sheikh"><div class="hd">تنبيه</div><p style="font-size:13px;line-height:1.85">التصحيح في التطبيق تلقائي وتقريبي، وممكن يغلط في كلمة أو يفوّتها، ومش بديل عن شيخ مجاز. <button class="linkbtn" id="abt">اقرأ التنبيه الكامل</button></p>
+  <button class="linkbtn" id="clr" style="margin-top:4px;font-size:12px">مسح كل البيانات من الموبايل</button></div>
   <div style="height:6px"></div>
   ${navHTML('mushaf')}</div>`;
   backWire(); navWire(); paintModel();
@@ -810,7 +806,7 @@ function settingsScreen() {
   document.getElementById('tjsw').onclick = () => { ls.set('tj', !tjOn()); if (tjOn() && S.model.state === 'ready') ensureTajweed().catch(() => {}); settingsScreen(); };
   document.querySelectorAll('.lv').forEach(b => b.onclick = () => { ls.set('lvl', +b.dataset.v); settingsScreen(); });
   document.getElementById('rc').onchange = (e) => { S.mshRec = e.target.value; ls.set('reciter', S.mshRec); settingsScreen(); };
-  document.getElementById('wmt').onclick = () => { const on = !ls.get('wm', false); ls.set('wm', on); if (on) { ls.set('tj', true); ensureTajweed().catch(() => {}); } settingsScreen(); };
+  const wmt = document.getElementById('wmt'); if (wmt) wmt.onclick = () => { const on = !ls.get('wm', false); ls.set('wm', on); if (on) { ls.set('tj', true); ensureTajweed().catch(() => {}); } settingsScreen(); };
   const rd = document.getElementById('redl'); if (rd) rd.onclick = () => { try { window.TasmeeNative.redownload(); } catch {} };
   document.getElementById('abt').onclick = () => aboutScreen(false);
   document.getElementById('clr').onclick = () => { if (confirm('تمسح كل المحاولات والخطة والإعدادات؟')) { localStorage.clear(); location.reload(); } };

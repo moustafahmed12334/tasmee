@@ -24,7 +24,7 @@ button{font-family:inherit;cursor:pointer}
 
 /* ---- top bar ---- */
 .bar{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;padding:0;height:46px;flex:none}
-.bar .ibtn{position:absolute;inset-inline-end:0;top:2px}
+.bar > .ibtn{position:absolute;inset-inline-start:0;top:2px}   /* RTL: the back circle sits on the right, like r8/r9 */
 .ibtn{width:35px;height:35px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.045);color:var(--gold2);display:grid;place-items:center;padding:0}
 .ibtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ibtn:active{background:rgba(217,185,112,.18)}
@@ -89,11 +89,11 @@ button{font-family:inherit;cursor:pointer}
 /* ---- generic cards / lists ---- */
 .card{background:var(--card2);border:1px solid rgba(255,255,255,.06);border-radius:18px;padding:14px}
 .card.tight{padding:10px 12px}
-.hd{font-size:14px;color:var(--gold);font-weight:600;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
+.hd{font-size:13.5px;color:var(--gold);font-weight:600;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between}
 .lbl{font-size:12px;color:var(--mut);display:block;margin-bottom:6px}
 select,input[type=time],input[type=number]{width:100%;background:var(--bg2);color:var(--ink);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:11px 12px;font:inherit;font-size:15px}
 .row{display:flex;gap:8px}.row>*{flex:1}
-.btn{display:block;width:100%;border:0;border-radius:16px;padding:14px;font:inherit;font-weight:700;font-size:15px;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1a1405;text-align:center}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:11px;font:inherit;font-weight:700;font-size:14.5px;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1a1405;text-align:center}
 .btn.ghost{background:transparent;color:var(--gold2);border:1px solid var(--line2)}
 .btn.sm{padding:10px;font-size:14px;border-radius:13px}
 .btn[disabled]{opacity:.5}
@@ -132,9 +132,9 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .mist .heard{font-size:10.5px;color:var(--mut);text-align:center;line-height:1.5}
 .mist .heard b{color:var(--ivory);font-weight:600;font-family:'Amiri Quran',serif;font-size:15px}
 .mist .tag{flex:none;font-size:10.5px;border:1px solid var(--line2);color:var(--gold);border-radius:999px;padding:5px 10px;white-space:nowrap;background:rgba(217,185,112,.06)}
-.sheikh{background:rgba(217,185,112,.05);border:1px solid var(--line);border-radius:18px;padding:12px}
+.sheikh{background:rgba(217,185,112,.05);border:1px solid var(--line);border-radius:18px;padding:10px 12px}
 .sheikh .hd{color:var(--gold)}
-.sheikh p{font-size:14px;line-height:1.9;color:var(--ivory)}
+.sheikh p{font-size:13px;line-height:1.75;color:var(--ivory)}
 
 /* ---- mashayikh ---- */
 .ayahcard{text-align:center;padding:16px 14px}
@@ -192,7 +192,8 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .fi.bad{background:rgba(217,185,112,.10);color:var(--ivory)}
 .fi.warn{background:rgba(240,179,74,.10);color:var(--warn)}
 .fi.tj{background:rgba(88,184,232,.10);color:#8fd0f0}
-.tiny{font-size:11px;color:var(--mut);text-align:center;line-height:1.7}
+.tiny{font-size:10.5px;color:var(--mut);text-align:center;line-height:1.5}
+.scr:has(.scorecard) .tiny{display:none}   /* r9-2: the note line is not in the mockup; the notice lives in the menu */
 .qml{font-size:16px;line-height:2;text-align:center;color:var(--ivory)}
 
 /* ===== mushaf screen: geometry measured from the approved r8 mockup (1080x2340 = 364x789 css, status bar 24) ===== */
@@ -230,3 +231,11 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .scr.mushaf .nav button{font-weight:500;font-size:9px}
 .scr.mushaf .nav button.on{color:rgba(217,185,112,.88)}
 .scr.mushaf .mic svg{width:17px;height:17px}
+/* settings: one card, segmented level, inline stepper */
+.srow .lvl.seg{flex:none;width:150px;gap:5px}
+.srow .lvl.seg .lv{padding:6px 4px;font-size:12.5px;border-radius:9px}
+.srow select{flex:none;width:132px;background:#12241e;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:7px 9px;font-size:13px;font-family:inherit}
+.srow .stepper{display:flex;align-items:center;gap:4px}
+.sheikh .linkbtn{display:inline}
+/* pin nav to the bottom of every scrolling screen */
+.scr > .nav{position:sticky;bottom:0;z-index:8;background:var(--card2);box-shadow:0 -10px 20px rgba(0,0,0,.28)}
