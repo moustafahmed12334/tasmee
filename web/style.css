@@ -347,3 +347,26 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.fih .fcta .btn{height:40px;border-radius:20px;width:100%;background:linear-gradient(180deg,#f0d89c,#d9b970);color:#14261f;font-size:14px;font-weight:700;border:0}
 
 .scr.fih .titles b{font-size:13.5px}
+
+/* ---------- الإعدادات (r9-5) ---------- */
+.scr.set{overflow:hidden;padding-bottom:34px;gap:0}
+.scr.set .card.prevcard{flex:none;height:116px;margin-top:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:0 14px}
+.scr.set .prevcard .q{font-family:'Uthmanic Hafs',serif;font-size:21px;line-height:1.45;color:var(--ink);text-align:center;text-shadow:0 0 9px rgba(246,227,168,.10)}
+.scr.set .prevcard .cap2{font-size:10.5px;color:var(--mut)}
+.scr.set .card.scard{flex:none;margin-top:24px;padding:0 14px}
+.scr.set .srow{height:74px;position:relative;border-top:1px solid rgba(255,255,255,.06);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.scr.set .srow:first-child{border-top:0}
+.scr.set .srow .t{font-size:14px;font-weight:600;color:var(--ink);min-width:0;flex:0 1 auto}
+.scr.set .srow .t .s{font-size:10.5px;color:var(--mut);font-weight:400;margin-top:3px}
+.scr.set .srow .chev{font-size:17px;color:var(--mut);line-height:1;display:inline-block;transform:scaleX(-1)}
+.scr.set .srow.pick .rcsel{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;background:none;cursor:pointer}
+.scr.set .lvl{gap:0;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:3px;display:flex;flex:none}
+.scr.set .lvl .lv{font-size:11px;padding:6px 9px;border:0;border-radius:9px;background:none;color:var(--mut);font-weight:600;white-space:nowrap}
+.scr.set .lvl .lv.on{background:rgba(217,185,112,.16);color:var(--gold2);box-shadow:0 0 0 1px rgba(217,185,112,.28) inset}
+.scr.set .note2{flex:none;font-size:11px;color:var(--mut);text-align:center;margin:20px 14px 0;line-height:1.6}
+.scr.set .card.warn2{flex:none;margin-top:auto;padding:14px 16px}
+.scr.set .warn2 .hd{font-size:12.5px;color:var(--gold);margin-bottom:5px}
+.scr.set .warn2 p{font-size:11.5px;line-height:1.75;color:var(--mut);margin:0}
+.scr.set .stepper{display:flex;align-items:center;gap:12px}
+.scr.set .stepper .ibtn{width:26px;height:26px}
+.scr.set .stepper .fsize{font-size:13px;font-weight:700;color:var(--gold2);min-width:14px;text-align:center}

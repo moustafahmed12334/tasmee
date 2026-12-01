@@ -809,22 +809,19 @@ async function hifzScreen() {
 function settingsScreen() {
   const a = S.page && S.ayahs[0];
   const rec = RECITERS.find(r => r.k === S.mshRec) || RECITERS[0];
-  const prev = a ? a.w.slice(0, 7).map(w => esc(w.t)).join(' ') + ' …' : '…';
-  app.innerHTML = `<div class="scr">${simpleBar('الإعدادات')}
-  <div class="card"><div class="qtext" style="font-size:${Math.min(S.font, 21)}px;line-height:1.75;text-align:center;color:var(--ink);max-height:76px;overflow:hidden">${prev}</div><div class="tiny" style="text-align:center;margin-top:2px">معاينة حجم الخط ${A2(fsIdx() + 1)}</div></div>
-  <div class="card">
+  app.innerHTML = `<div class="scr set">${simpleBar('الإعدادات')}
+  <div class="card prevcard"><div class="q">ٱللَّهُ لَا يَسْتَهْزِئُ بِهِمْ</div><div class="cap2">معاينة حجم الخط ${A2(fsIdx() + 1)}</div></div>
+  <div class="card scard">
     <div class="srow"><span class="t">حجم الخط</span><span class="stepper"><button class="ibtn" id="fmin">${IC.minus}</button><span class="fsize">${A2(fsIdx() + 1)}</span><button class="ibtn" id="fplus">${IC.plus}</button></span></div>
-    <div class="srow"><span class="t">الوضع الليلي<div class="s">ألوان أهدى للعين في الضلمة</div></span><div class="sw ${S.night ? 'on' : ''}" id="night"></div></div>
-    <div class="srow"><span class="t">التجويد<div class="s">ألوان أحكام التجويد في نص المصحف</div></span><div class="sw ${tjOn() ? 'on' : ''}" id="tjsw"></div></div>
+    <div class="srow"><span class="t">الوضع الليلي</span><div class="sw ${S.night ? 'on' : ''}" id="night"></div></div>
+    <div class="srow"><span class="t">التجويد<div class="s">تلوين أحكام التجويد في المصحف</div></span><div class="sw ${tjOn() ? 'on' : ''}" id="tjsw"></div></div>
     <div class="srow"><span class="t">المستوى</span><span class="lvl seg">${[1, 2, 3].map(v => `<button class="lv ${LVL() === v ? 'on' : ''}" data-v="${v}">${LVLN[v]}</button>`).join('')}</span></div>
-    <div class="srow"><span class="t">القارئ<div class="s">${rec.n}</div></span><select id="rc">${RECITERS.map(r => `<option value="${r.k}" ${r.k === S.mshRec ? 'selected' : ''}>${r.n}</option>`).join('')}</select></div>
+    <div class="srow pick"><span class="t">القارئ<div class="s">${rec.n}</div></span><span class="chev">‹</span><select id="rc" class="rcsel">${RECITERS.map(r => `<option value="${r.k}" ${r.k === S.mshRec ? 'selected' : ''}>${r.n}</option>`).join('')}</select></div>
   </div>
-  <div class="cap" style="margin:2px 6px 10px">${LVLD[LVL()]}</div>
-  <div class="sheikh"><div class="hd">تنبيه</div><p style="font-size:13px;line-height:1.85">التصحيح في التطبيق تلقائي وتقريبي، وممكن يغلط في كلمة أو يفوّتها، ومش بديل عن شيخ مجاز. <button class="linkbtn" id="abt">اقرأ التنبيه الكامل</button></p>
-  <button class="linkbtn" id="clr" style="margin-top:4px;font-size:12px">مسح كل البيانات من الموبايل</button></div>
-  <div style="height:6px"></div>
-  ${navHTML('mushaf')}</div>`;
-  backWire(); navWire(); paintModel();
+  <div class="note2">الخطأ لا يمر في أي مستوى. المستوى يحدد عدد الملاحظات فقط.</div>
+  <div class="card warn2"><div class="hd">تنبيه</div><p>نتائج التصحيح من نموذج آلي، ولا تنفي عن الشيخ. <button class="linkbtn" id="abt">التنبيه الكامل</button></p></div>
+  </div>`;
+  backWire();
   document.getElementById('fmin').onclick = () => { setFont(-1); settingsScreen(); };
   document.getElementById('fplus').onclick = () => { setFont(1); settingsScreen(); };
   document.getElementById('night').onclick = () => { S.night = !S.night; ls.set('night', S.night); document.body.classList.toggle('night', S.night); settingsScreen(); };
@@ -834,7 +831,6 @@ function settingsScreen() {
   const wmt = document.getElementById('wmt'); if (wmt) wmt.onclick = () => { const on = !ls.get('wm', false); ls.set('wm', on); if (on) { ls.set('tj', true); ensureTajweed().catch(() => {}); } settingsScreen(); };
   const rd = document.getElementById('redl'); if (rd) rd.onclick = () => { try { window.TasmeeNative.redownload(); } catch {} };
   document.getElementById('abt').onclick = () => aboutScreen(false);
-  document.getElementById('clr').onclick = () => { if (confirm('تمسح كل المحاولات والخطة والإعدادات؟')) { localStorage.clear(); location.reload(); } };
 }
 
 // ---------- about / required AI notice ----------
