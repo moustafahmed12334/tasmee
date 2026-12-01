@@ -1,3 +1,4 @@
+@font-face{font-family:'Uthmanic Hafs';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/UthmanicHafs.otf) format('opentype');}
 @font-face{font-family:'Amiri Quran';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/AmiriQuran-400.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC,U+060C,U+061B,U+061F;}
 @font-face{font-family:'Cairo';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/Cairo-400.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC,U+060C,U+061B,U+061F;}
 @font-face{font-family:'Cairo';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/Cairo-600.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC,U+060C,U+061B,U+061F;}
@@ -196,7 +197,7 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 /* ===== mushaf screen: geometry measured from the approved r8 mockup (1080x2340 = 364x789 css, status bar 24) ===== */
 .scr.mushaf{margin:calc(-1*(env(safe-area-inset-top) + 10px)) -12px calc(-1*(env(safe-area-inset-bottom) + 10px));height:100dvh;padding:0 14.8px 22px;gap:0;overflow-y:auto}
 .scr.mushaf .bar{display:block;flex:none;height:46px;padding:5px 0 0;gap:0}
-.scr.mushaf .bar .row1{display:flex;justify-content:flex-end;height:19.5px}
+.scr.mushaf .bar .row1{display:flex;justify-content:flex-start;height:19.5px}
 .scr.mushaf .bar .tools{display:flex;align-items:center;justify-content:flex-end;gap:6.5px;margin-top:2px;margin-inline-end:0}
 .scr.mushaf .ibtn{width:19.5px;height:19.5px}
 .scr.mushaf .ibtn svg{width:11px;height:11px;stroke-width:1.8}
@@ -206,7 +207,8 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .scr.mushaf .page-hd{height:26px;padding:0 5px;font-size:8.5px;border-bottom:0}
 .scr.mushaf .page-hd .sn{font-size:13px}
 .scr.mushaf .page-hd .orn{font-size:10px}
-.scr.mushaf .qtext{flex:1 1 auto;min-height:0;padding:7px 0 0;line-height:30.33px}
+.scr.mushaf .qtext{flex:1 1 auto;min-height:0;padding:8px 0 0;line-height:30.33px;font-family:'Uthmanic Hafs','Amiri Quran',serif}
+.scr.mushaf .qtext .num{width:.95em;height:.95em;font-size:.40em;margin:0 .12em;vertical-align:.20em}
 .scr.mushaf .page-ft{height:22px;padding:0;gap:24px;font-size:12px;border-top:0}
 .scr.mushaf .page-ft button{font-size:16px;padding:0 4px}
 .scr.mushaf .page-ft .pg{min-width:22px;font-size:12px}
