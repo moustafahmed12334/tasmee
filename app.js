@@ -900,7 +900,9 @@ if (/^#dbg=/.test(location.hash) && /^(localhost|127\.0\.0\.1)$/.test(location.h
         };
         return showResult();
       }
-      L.pos = Math.max(1, Math.round(L.flat.length * 0.82)); S.rec = { state: 'recording' }; S.t0 = Date.now(); recScreen(); paintLive(); return;
+      L.pos = Math.max(1, Math.round(L.flat.length * 0.82));
+      if (!mres) { let q = 0; for (let ai = 0; ai < S.ayahs.length; ai++) for (let wi = 0; wi < S.ayahs[ai].w.length; wi++) { q++; if (q > L.pos) L.marks[ai][wi] = { st: 'missing' }; } }
+      S.rec = { state: 'recording' }; S.t0 = Date.now(); recScreen(); paintLive(); return;
     }
     mushafScreen();
   })();
