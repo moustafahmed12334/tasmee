@@ -98,3 +98,33 @@ export function alignLive(expected, heardWords) {
   let c = marks.length; while (c > 0 && marks[c - 1].st === 'missing') c--;
   return { marks: marks.slice(0, c), consumed: c };
 }
+
+// Parse a whole ayah of quran-tajweed markup into words with per-word tajweed colouring.
+// Tags can span word boundaries, so the text is scanned character by character.
+export function tjAyah(text) {
+  const chars = []; const stack = []; let i = 0;
+  const open = /^\[([a-z])(?::\d+)?\[/;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '[') { const m = open.exec(text.slice(i, i + 12)); if (m) { stack.push(m[1]); i += m[0].length; continue; } }
+    else if (c === ']') { if (stack.length) stack.pop(); i++; continue; }
+    chars.push({ ch: c, r: stack.length ? stack[stack.length - 1] : '' });
+    i++;
+  }
+  const groups = []; let cur = [];
+  for (const x of chars) { if (/\s/.test(x.ch)) { if (cur.length) { groups.push(cur); cur = []; } } else cur.push(x); }
+  if (cur.length) groups.push(cur);
+  return groups.map(cs => {
+    const plain = cs.map(x => x.ch).join('');
+    const rules = [...new Set(cs.map(x => x.r).filter(Boolean))];
+    let html = ''; let j = 0;
+    while (j < cs.length) {
+      const k = cs[j].r; let k2 = j + 1;
+      while (k2 < cs.length && cs[k2].r === k) k2++;
+      const seg = cs.slice(j, k2).map(x => x.ch).join('');
+      html += k ? `<span class="tj tj-${(TJ[k] || [, 'x'])[1]}">${seg}</span>` : seg;
+      j = k2;
+    }
+    return { plain, html, rules };
+  }).filter(w => norm(w.plain));
+}
