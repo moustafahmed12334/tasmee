@@ -23,7 +23,8 @@ h1,h2,h3,p{margin:0}
 button{font-family:inherit;cursor:pointer}
 
 /* ---- top bar ---- */
-.bar{display:flex;align-items:center;gap:6px;padding:2px 2px 0}
+.bar{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;padding:0;height:46px;flex:none}
+.bar .ibtn{position:absolute;inset-inline-end:0;top:2px}
 .ibtn{width:35px;height:35px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.045);color:var(--gold2);display:grid;place-items:center;padding:0}
 .ibtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ibtn:active{background:rgba(217,185,112,.18)}
@@ -33,9 +34,9 @@ button{font-family:inherit;cursor:pointer}
 .pill.off{opacity:.45}
 .fsize{width:22px;text-align:center;font-size:15px;font-weight:700;color:var(--gold2)}
 .back-ibtn svg{transform:none}
-.titles{display:flex;flex-direction:column;align-items:center;flex:1;gap:2px}
-.titles b{font-size:18px;color:var(--gold2);font-weight:700}
-.titles span{font-size:12px;color:var(--mut)}
+.titles{display:flex;flex-direction:column;align-items:center;flex:1;gap:3px}
+.titles b{font-size:17px;color:var(--gold2);font-weight:700}
+.titles span{font-size:11.5px;color:var(--mut)}
 
 /* ---- mushaf page ---- */
 .page{background:linear-gradient(180deg,var(--page),#0c2a23);border:1px solid var(--line);border-radius:20px;padding:10px 14px 8px;display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
@@ -116,14 +117,14 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .lv.on{background:var(--gold);color:#10170f;border-color:var(--gold);font-weight:700}
 
 /* ---- result ---- */
-.scorecard{text-align:center;padding:18px 16px 16px}
-.bigscore{font-size:72px;line-height:1;font-weight:700;color:var(--ink);letter-spacing:-2px}
+.scorecard{text-align:center;padding:14px 16px 14px}
+.bigscore{font-size:64px;line-height:1;font-weight:700;color:var(--ink);letter-spacing:-2px}
 .bigscore i{font-style:normal;font-size:26px;color:var(--gold);margin-inline-start:6px;vertical-align:22px}
-.scorecard .sub{font-size:14px;color:var(--ink);margin-top:10px}
-.scorecard .bar2{height:4px;border-radius:99px;background:rgba(255,255,255,.10);margin:14px 6px 10px;overflow:hidden}
+.scorecard .sub{font-size:14px;color:var(--ink);margin-top:8px}
+.scorecard .bar2{height:4px;border-radius:99px;background:rgba(255,255,255,.10);margin:10px 6px 8px;overflow:hidden}
 .scorecard .bar2 i{display:block;height:100%;background:linear-gradient(90deg,var(--gold3),var(--gold2));border-radius:99px}
 .scorecard .meta{font-size:11.5px;color:var(--mut)}
-.mist{border-top:1px solid rgba(255,255,255,.06);padding:12px 0;display:flex;align-items:center;gap:10px}
+.mist{border-top:1px solid rgba(255,255,255,.06);padding:9px 0;display:flex;align-items:center;gap:10px}
 .mist:first-child{border-top:0;padding-top:2px}
 .mist .ano{width:26px;height:26px;flex:none;border-radius:50%;border:1px solid var(--gold3);color:var(--gold2);display:grid;place-items:center;font-size:11.5px;font-weight:700}
 .mist .mid{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px}
@@ -131,9 +132,9 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .mist .heard{font-size:10.5px;color:var(--mut);text-align:center;line-height:1.5}
 .mist .heard b{color:var(--ivory);font-weight:600;font-family:'Amiri Quran',serif;font-size:15px}
 .mist .tag{flex:none;font-size:10.5px;border:1px solid var(--line2);color:var(--gold);border-radius:999px;padding:5px 10px;white-space:nowrap;background:rgba(217,185,112,.06)}
-.sheikh{background:rgba(217,185,112,.05);border:1px solid var(--line);border-radius:18px;padding:14px}
+.sheikh{background:rgba(217,185,112,.05);border:1px solid var(--line);border-radius:18px;padding:12px}
 .sheikh .hd{color:var(--gold)}
-.sheikh p{font-size:15px;line-height:2;color:var(--ivory)}
+.sheikh p{font-size:14px;line-height:1.9;color:var(--ivory)}
 
 /* ---- mashayikh ---- */
 .ayahcard{text-align:center;padding:16px 14px}
@@ -207,7 +208,7 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .scr.mushaf .page-hd{height:26px;padding:0 5px;font-size:8.5px;border-bottom:0}
 .scr.mushaf .page-hd .sn{font-size:13px}
 .scr.mushaf .page-hd .orn{font-size:10px}
-.scr.mushaf .qtext{flex:1 1 auto;min-height:0;padding:8px 0 0;line-height:var(--qlh,30.33px);font-family:'Uthmanic Hafs','Amiri Quran',serif}
+.scr.mushaf .qtext{flex:1 1 auto;min-height:0;padding:8px 0 0;line-height:var(--qlh,30.33px);font-family:'Amiri Quran',serif}
 .scr.mushaf .qtext .num{width:.95em;height:.95em;font-size:.40em;margin:0 .12em;vertical-align:.20em}
 .scr.mushaf .page-ft{height:22px;padding:0;gap:24px;font-size:12px;border-top:0}
 .scr.mushaf .page-ft button{font-size:16px;padding:0 4px}
