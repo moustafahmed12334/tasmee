@@ -46,13 +46,15 @@ button{font-family:inherit;cursor:pointer}
 .qtext{flex:1;min-height:0;overflow-y:auto;font-family:'Amiri Quran',serif;font-size:var(--qfs,30px);line-height:1.95;text-align:center;color:var(--ink);padding:4px 0 2px}
 .qtext .qline{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:nowrap}
 .qtext .qline>*{flex:none}
-.qtext .w{padding:0 1px;border-radius:6px;transition:background .15s,box-shadow .15s}
+.qtext .w{position:relative;padding:0;border-radius:6px;transition:background .15s,box-shadow .15s}
 .qtext .num{display:inline-grid;place-items:center;width:1.55em;height:1.55em;font-family:Cairo,sans-serif;font-size:.42em;font-weight:700;color:var(--gold2);border:1px solid var(--gold3);border-radius:50%;vertical-align:.18em;margin:0 .18em;background:rgba(217,185,112,.05)}
 .qtext .w.cur{background:rgba(217,185,112,.22);box-shadow:0 0 0 1px var(--line2) inset}
 .qtext .w.wrong{outline:1.5px dashed var(--ivory);outline-offset:2px;border-radius:8px}
 .qtext .w.missing{opacity:.55;box-shadow:0 0 0 1.2px var(--gold3) inset;border-radius:8px}
 .qtext .w.hidden-w{filter:blur(7px);user-select:none}
 .qtext .w.tjn{box-shadow:0 0 0 1px rgba(88,184,232,.55) inset}
+.qtext .tjx{position:absolute;left:0;top:0;pointer-events:none}
+.qtext .tjxc{position:absolute;left:0;top:0;white-space:pre}
 .tj-madd{color:var(--madd)}.tj-qalq{color:var(--qalq)}.tj-ghunna{color:var(--ghunna)}.tj-ikhfa{color:var(--ikhfa)}
 .tj-idgham{color:var(--idgham)}.tj-iqlab{color:var(--iqlab)}.tj-silent{color:var(--silent)}
 .page-ft{display:flex;align-items:center;justify-content:center;gap:26px;padding-top:4px;border-top:1px solid rgba(216,186,116,.10);color:var(--gold2);font-size:15px}
@@ -201,6 +203,10 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 
 /* ===== mushaf screen: geometry measured from the approved r8 mockup (1080x2340 = 364x789 css, status bar 24) ===== */
 .scr.mushaf{margin:calc(-1*(env(safe-area-inset-top) + 10px)) -12px calc(-1*(env(safe-area-inset-bottom) + 10px));height:100dvh;padding:0 14.8px 22px;gap:0;overflow-y:auto}
+body:has(.scr.mushaf){overflow:hidden}
+body:has(.scr.mushaf) #app{height:100dvh;min-height:0;padding:calc(env(safe-area-inset-top) + 6px) 12px 0;gap:0}
+body:has(.scr.mushaf) .scr.mushaf{height:100dvh;margin:0;padding:0 2.8px max(env(safe-area-inset-bottom),8px);overflow:hidden}
+body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.mushaf .bar{display:block;flex:none;height:46px;padding:5px 0 0;gap:0}
 .scr.mushaf .bar .row1{display:flex;justify-content:flex-start;height:19.5px}
 .scr.mushaf .bar .tools{display:flex;align-items:center;justify-content:flex-end;gap:6.5px;margin-top:2px;margin-inline-end:0}
@@ -208,16 +214,16 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .scr.mushaf .ibtn svg{width:11px;height:11px;stroke-width:1.8}
 .scr.mushaf .pill{height:19.5px;padding:0 7px;font-size:9.5px}
 .scr.mushaf .fsize{width:11px;font-size:9.5px}
-.scr.mushaf .page{margin-top:8px;flex:1 1 auto;min-height:0;padding:6px 8px 4px;gap:0;border-radius:18px}
+.scr.mushaf .page{margin-top:28px;flex:1 1 auto;min-height:0;padding:8px 9px 6px;gap:0;border-radius:18px;background:linear-gradient(180deg,#1a3c37 0%,#17332f 45%,#142826 100%);border:1px solid #22403a;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
 .scr.mushaf .page-hd{height:26px;padding:0 5px;font-size:8.5px;border-bottom:0}
-.scr.mushaf .page-hd .sn{font-size:13px}
+.scr.mushaf .page-hd .sn{font-size:12px;font-weight:700;color:#e8cd8e}
 .scr.mushaf .page-hd .orn{font-size:10px}
 .scr.mushaf .qtext{flex:1 1 auto;min-height:0;padding:8px 0 0;line-height:var(--qlh,30.33px);font-family:'Uthmanic Hafs','Amiri Quran',serif}
-.scr.mushaf .qtext .num{width:.95em;height:.95em;font-size:.40em;margin:0 .12em;vertical-align:.20em}
+.scr.mushaf .qtext .num{width:.72em;height:.72em;font-size:.44em;margin:0 .16em;vertical-align:.14em}
 .scr.mushaf .page-ft{height:22px;padding:0;gap:24px;font-size:12px;border-top:0}
 .scr.mushaf .page-ft button{font-size:16px;padding:0 4px}
 .scr.mushaf .page-ft .pg{min-width:22px;font-size:12px}
-.scr.mushaf .legend{margin-top:5px;height:25px;flex:none;padding:0 6px;gap:0 5px;font-size:8.5px;border-radius:12px;align-items:center}
+.scr.mushaf .legend{margin-top:5px;height:25px;flex:none;padding:0 9px;gap:0;font-size:8.5px;border-radius:12px;align-items:center;justify-content:space-between}
 .scr.mushaf .legend i{width:4px;height:4px}
 .scr.mushaf .legend span{gap:3px}
 .scr.mushaf .legend span+span{border-inline-start:1px solid rgba(255,255,255,.10);padding-inline-start:6px}
@@ -232,7 +238,7 @@ select,input[type=time],input[type=number]{width:100%;background:var(--bg2);colo
 .scr.mushaf .mic svg{fill:none;stroke:var(--gold2);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;width:18px;height:18px}
 .scr.mushaf .nav button.on{background:rgba(217,185,112,.13);box-shadow:0 0 0 1px rgba(217,185,112,.30) inset;color:var(--gold)}
 .scr.mushaf .nav button svg{stroke-width:1.2}
-.scr.mushaf .qtext .num{border-width:.7px}
+.scr.mushaf .qtext .num{border-width:1px;border-color:rgba(196,166,102,.95);background:rgba(217,185,112,.07)}
 .scr.mushaf .nav button{font-weight:500;font-size:9px}
 .scr.mushaf .nav button.on{color:rgba(217,185,112,.88)}
 .scr.mushaf .mic svg{width:17px;height:17px}

@@ -49,7 +49,7 @@ const LVLN = { 1: 'متساهل', 2: 'عادي', 3: 'متشدد' };
 const LVLD = { 1: 'الكلمات بس: غلط أو ناقصة أو قفز، من غير ملاحظات نطق', 2: 'الكلمات + حرف اتنطق غلط أو ناقص + مد ناقص أو متغيّر', 3: 'كل ملاحظات النطق اللي التطبيق يقدر يكتشفها (حروف، حركات، حروف المد وأماكن القلقلة) بحساسية أعلى، وفيه احتمال تنبيهات غلط. مش بيقيس طول المد ولا الغنة' };
 const tjFilter = (n) => { const l = LVL(); if (l === 1) return []; if (l === 3) return n; return n.filter(x => x.kind === 'letter' || x.kind === 'madd'); };
 const FS = [26, 28, 30, 32, 35];
-const MUSHAF_K = 0.63;
+const MUSHAF_K = 0.693;
 const fsIdx = () => Math.max(0, FS.indexOf(S.font) < 0 ? 2 : FS.indexOf(S.font));
 
 // ---------- data ----------
@@ -86,7 +86,7 @@ async function loadPageQC(n) {
     const [s, a] = v.verse_key.split(':').map(Number);
     let w = v.words.filter(x => x.char_type_name === 'word').map(x => {
       const p = tjcWord(x.text_uthmani_tajweed || x.text || '');
-      return { t: p.plain, html: p.html, r: p.rules, ln: x.line_number || 0 };
+      return { t: p.plain, html: p.html, r: p.rules, segs: p.segs, ln: x.line_number || 0 };
     }).filter(x => norm(x.t));
     if (stripBism(w.map(x => ({ plain: x.t })), s, a).length < w.length) w = w.slice(4);
     return { n: a, s, w };
@@ -103,7 +103,7 @@ async function loadPageLegacy(n) {
     let tw = tjAyah(t.ayahs[i].text);
     uw = stripBism(uw, a.surah.number, a.numberInSurah); tw = stripBism(tw, a.surah.number, a.numberInSurah);
     const ok = uw.length === tw.length;
-    return { n: a.numberInSurah, s: a.surah.number, w: uw.map((w, k) => ({ t: w.plain, html: ok ? tw[k].html : esc(w.plain), r: ok ? tw[k].rules : [], ln: 0 })) };
+    return { n: a.numberInSurah, s: a.surah.number, w: uw.map((w, k) => ({ t: w.plain, html: ok ? tw[k].html : esc(w.plain), r: ok ? tw[k].rules : [], segs: ok ? tw[k].segs : [], ln: 0 })) };
   });
   return { num: n, juz: u.ayahs[0].juz, surahs: [...new Set(u.ayahs.map(a => a.surah.number))], ayahs };
 }
@@ -179,7 +179,8 @@ function ayahHTML(marks, cursor) {
     const hid = !S.revealed && !m ? 'hidden-w' : '';
     const cur = cursor === g++ ? 'cur' : '';
     const tjn = m && m.tj && m.tj.length ? 'tjn' : '';
-    return `<span class="w ${m ? m.st : ''} ${hid} ${cur} ${tjn}">${w.html || esc(w.t)}</span>`;
+    const sg = w.segs && w.segs.length ? ` data-s='${JSON.stringify(w.segs)}'` : '';
+    return `<span class="w ${m ? m.st : ''} ${hid} ${cur} ${tjn}"${sg}>${esc(w.t)}</span>`;
   };
   const hasLn = S.ayahs.some(a => a.w.some(w => w.ln));
   if (!hasLn) {
@@ -205,13 +206,13 @@ function pageCard(mode) {
   const cur = mode === 'rec' && S.live ? S.live.pos : -1;
   const pct = mode === 'rec' ? recPct() : 0;
   return `<div class="page">
-  <div class="page-hd"><span>الجزء ${A2(S.page ? S.page.juz : 1)}</span><button class="sn" id="fihris" style="background:none;border:0;color:var(--gold2);font:inherit;font-weight:700">${pageTitle()}</button><button class="orn" id="setg" aria-label="الإعدادات">✳</button></div>
+  <div class="page-hd"><span>الجزء ${A2(S.page ? S.page.juz : 1)}</span><button class="sn" id="fihris" style="background:none;border:0;padding:0">${pageTitle()}</button><button class="orn" id="setg" aria-label="الإعدادات">✳</button></div>
   <div class="qtext" id="qt" style="--qfs:${S.font}px">${ayahHTML(marks, cur)}</div>
   ${mode === 'rec' ? `<div class="progline"><span>${A2(pct)}٪</span><span class="track"><i style="width:${pct}%"></i></span><span>الصفحة ${A2(S.pageNum)}</span></div>`
     : `<div class="page-ft"><button id="pvp" aria-label="الصفحة السابقة">›</button><span class="pg">${A2(S.pageNum)}</span><button id="pvn" aria-label="الصفحة التالية">‹</button></div>`}
   </div>`;
 }
-const LEG = [['غُنّة', 'var(--ghunna)'], ['إخفاء', 'var(--ikhfa)'], ['إدغام', 'var(--idgham)'], ['إقلاب', 'var(--iqlab)'], ['قلقلة', 'var(--qalq)'], ['مد', 'var(--madd)'], ['ما لا ينطق', 'var(--silent)'], ['تفخيم / ترقيق', '#f0cc60,#6cb4e4']];
+const LEG = [['غُنّة', 'var(--ghunna)'], ['إخفاء', 'var(--ikhfa)'], ['إدغام', 'var(--idgham)'], ['إقلاب', 'var(--iqlab)'], ['قلقلة', 'var(--qalq)'], ['مد', 'var(--madd)'], ['ما لا ينطق', 'var(--silent)']];
 function legendHTML() { return `<div class="legend">${LEG.map(([t, c]) => `<span>${t}${c.split(',').map(x => `<i style="background:${x}"></i>`).join('')}</span>`).join('')}</div>`; }
 function navHTML(active) {
   const t = [['hifz', 'حفظ', IC.bookmark], ['mushaf', 'مصحف', IC.book], ['mash', 'مشايخ', IC.people]];
@@ -325,6 +326,42 @@ async function fihrisScreen() {
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { S.fihSel = +b.dataset.p; fihrisScreen(); });
   document.getElementById('goP').onclick = () => { const p = S.fihSel; S.fihSel = null; openPage(p); };
 }
+
+// colour the tajweed runs of a word without splitting the word into separate inline boxes:
+// the word stays one shaped text run, and each coloured run is an overlay copy of the same
+// word clipped to the measured box of those letters.
+function paintTJ() {
+  const root = document.getElementById('qt'); if (!root) return;
+  root.querySelectorAll('.tjx').forEach(n => n.remove());
+  root.querySelectorAll('.w[data-s]').forEach(el => {
+    const txt = el.firstChild; if (!txt || txt.nodeType !== 3) return;
+    const word = txt.nodeValue; let segs;
+    try { segs = JSON.parse(el.dataset.s); } catch { return; }
+    if (!segs || !segs.length) return;
+    const wr = el.getBoundingClientRect();
+    const ww = wr.width, wh = wr.height;
+    if (!ww || !wh) return;
+    segs.forEach(([s, e, cls]) => {
+      const rg = document.createRange();
+      rg.setStart(txt, Math.min(s, word.length)); rg.setEnd(txt, Math.min(e, word.length));
+      const rs = [...rg.getClientRects()].filter(r => r.width > 0);
+      if (!rs.length) return;
+      const l = Math.min(...rs.map(r => r.left)) - wr.left;
+      const t = Math.min(...rs.map(r => r.top)) - wr.top;
+      const rt = Math.max(...rs.map(r => r.right)) - wr.left;
+      const bt = Math.max(...rs.map(r => r.bottom)) - wr.top;
+      const ov = document.createElement('span');
+      ov.className = 'tjx';
+      ov.style.cssText = `width:${ww}px;height:${wh}px;clip-path:inset(${t}px ${ww - rt}px ${wh - bt}px ${l}px)`;
+      const cp = document.createElement('span');
+      cp.className = 'tjxc tj-' + cls;
+      cp.style.cssText = `width:${ww}px;height:${wh}px`;
+      cp.textContent = word;
+      ov.appendChild(cp); el.appendChild(ov);
+    });
+  });
+}
+
 function resetLive() {
   const flat = S.ayahs.flatMap((a, ai) => a.w.map((w, wi) => ({ ai, wi, t: w.t })));
   S.live = { flat, marks: S.ayahs.map(a => a.w.map(() => null)), pos: 0, heard: [], queue: Promise.resolve(), pending: 0 };
@@ -356,12 +393,13 @@ function fitLines() {
     const rows = q.querySelectorAll('.qline').length || 15;
     const fs = parseFloat(getComputedStyle(q).fontSize) || 19;
     // 0.9764 is the r8 proportion: 15 lines x 30.33px inside 466px of card at 364x765
-    const lh = Math.min(64, Math.max((avail * 0.9764) / rows, fs * 1.12));
+    const lh = fs * 1.596;
     q.style.setProperty('--qlh', lh.toFixed(2) + 'px');
     // the first pass can run before the card has its final height: measure once more after layout settles
     if (!q.dataset.lhfix) { q.dataset.lhfix = '1'; setTimeout(() => { q.dataset.lhfix = ''; if (document.getElementById('qt')) fitLines(); }, 280); }
   }
   // the webfont is wider than the fallback: measure again once it is really loaded
+  paintTJ();
   if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
 }
 let __fr = 0;
@@ -649,7 +687,7 @@ function showResult() {
   const multi = S.page && S.page.surahs.length > 1;
   const rows = items.slice(0, 40).map(x => `<div class="mist">
     <span class="ano">${A2(x.a.n)}</span>
-    <span class="mid"><span class="wbox">${x.w.html || esc(x.w.t)}</span><span class="heard">${multi ? esc(sname(x.a.s)) + ' · ' : ''}${x.m.st === 'missing' ? 'ما اتسمعتش' : 'سُمِع <b>' + esc(x.m.heard || '') + '</b>'}</span></span>
+    <span class="mid"><span class="wbox">${esc(x.w.t)}</span><span class="heard">${multi ? esc(sname(x.a.s)) + ' · ' : ''}${x.m.st === 'missing' ? 'ما اتسمعتش' : 'سُمِع <b>' + esc(x.m.heard || '') + '</b>'}</span></span>
     <span class="tag">${x.tag}</span></div>`).join('');
   app.innerHTML = `<div class="scr">
   ${simpleBar('النتيجة', `سورة ${name} · صفحة ${A2(S.pageNum)} · الآيات ${A2(a0)}–${A2(a1)}`)}
@@ -784,7 +822,7 @@ async function hifzScreen() {
 function settingsScreen() {
   const a = S.page && S.ayahs[0];
   const rec = RECITERS.find(r => r.k === S.mshRec) || RECITERS[0];
-  const prev = a ? a.w.slice(0, 7).map(w => w.html || esc(w.t)).join(' ') + ' …' : '…';
+  const prev = a ? a.w.slice(0, 7).map(w => esc(w.t)).join(' ') + ' …' : '…';
   app.innerHTML = `<div class="scr">${simpleBar('الإعدادات')}
   <div class="card"><div class="qtext" style="font-size:${Math.min(S.font, 21)}px;line-height:1.75;text-align:center;color:var(--ink);max-height:76px;overflow:hidden">${prev}</div><div class="tiny" style="text-align:center;margin-top:2px">معاينة حجم الخط ${A2(fsIdx() + 1)}</div></div>
   <div class="card">

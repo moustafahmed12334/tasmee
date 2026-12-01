@@ -57,10 +57,17 @@ export const TJ = {
 // Parse alquran.cloud "quran-tajweed" markup into [{html, rules:[codes]}] per word
 export function tajweedWords(text) {
   return text.split(/\s+/).filter(Boolean).map(tok => {
-    const rules = [];
-    const html = tok.replace(/\[([a-z])(?::\d+)?\[([^\]]*)\]/g, (_, c, t) => { rules.push(c); return `<span class="tj tj-${(TJ[c] || [, 'x'])[1]}">${t}</span>`; });
-    const plain = tok.replace(/\[([a-z])(?::\d+)?\[([^\]]*)\]/g, '$2');
-    return { html, plain, rules };
+    const rules = [], segs = [];
+    let plain = '', last = 0, m;
+    const re = /\[([a-z])(?::\d+)?\[([^\]]*)\]/g;
+    while ((m = re.exec(tok))) {
+      plain += tok.slice(last, m.index);
+      const st = plain.length; plain += m[2];
+      rules.push(m[1]); segs.push([st, plain.length, (TJ[m[1]] || [, 'x'])[1]]);
+      last = m.index + m[0].length;
+    }
+    plain += tok.slice(last);
+    return { html: '', plain, rules, segs };
   }).filter(w => norm(w.plain));
 }
 export const BISM = 'بسم الله الرحمن الرحيم';
@@ -179,13 +186,14 @@ export function tjcWord(text) {
   }
   const plain = chars.map(x => x.ch).join('');
   const rules = [...new Set(chars.map(x => TJC[x.r]).filter(Boolean))];
-  let html = '', j = 0;
+  let html = '', j = 0; const segs = [];
   while (j < chars.length) {
     const k = chars[j].r; let k2 = j + 1;
     while (k2 < chars.length && chars[k2].r === k) k2++;
     const seg = chars.slice(j, k2).map(x => x.ch).join('');
-    html += k && TJC[k] ? `<span class="tj tj-${(TJ[TJC[k]] || [, 'x'])[1]}">${seg}</span>` : seg;
+    if (k && TJC[k]) { const cl = (TJ[TJC[k]] || [, 'x'])[1]; html += `<span class="tj tj-${cl}">${seg}</span>`; segs.push([j, k2, cl]); }
+    else html += seg;
     j = k2;
   }
-  return { plain, html, rules };
+  return { plain, html, rules, segs };
 }
