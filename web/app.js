@@ -1,4 +1,4 @@
-import { norm, align, alignLive, score, TJ, tjAyah, stripBism } from './core.js';
+import { norm, align, alignLive, score, TJ, tjAyah, tjcWord, stripBism } from './core.js';
 const MODEL = 'nael239/tasme3-whisper-base-ar-quran-web';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
@@ -61,14 +61,36 @@ async function loadMeta() {
 }
 function sname(n) { const m = S.meta; if (!m) return ''; const s = m.surahs.find(x => x.number == n); return s ? s.name.replace(/^سُورَةُ\s*/, '').replace(/^سورة\s*/, '') : ''; }
 function sInfo(n) { return S.meta.surahs.find(x => x.number == n) || {}; }
-function surahStartPage(n) { let p = 1; S.meta.pages.forEach((r, i) => { if (r.surah <= n) p = i + 1; }); return p; }
+function surahStartPage(n) { let p = 1; S.meta.pages.forEach((r, i) => { if (r.surah < n || (r.surah === n && r.ayah <= 1)) p = i + 1; }); return p; }
 function juzStartPage(j) { const r = S.meta.juzs[j - 1]; if (!r) return 1; let p = 1; S.meta.pages.forEach((x, i) => { if (x.surah < r.surah || (x.surah == r.surah && x.ayah <= r.ayah)) p = i + 1; }); return p; }
 function surahsInJuz(j) {
   const a = S.meta.juzs[j - 1], b = S.meta.juzs[j] || { surah: 115, ayah: 1 };
   return S.meta.surahs.filter(s => s.number >= a.surah && s.number <= b.surah);
 }
+async function getJSONRaw(url) { for (let i = 0; i < 4; i++) { try { const r = await fetch(url); if (r.ok) return await r.json(); } catch {} await new Promise(r => setTimeout(r, 600 * (i + 1))); } throw new Error('تعذر تحميل بيانات المصحف، اتأكد من الإنترنت'); }
 async function loadPage(n) {
-  const c = ls.get('pg' + n, null); if (c) return c;
+  const c = ls.get('pgq' + n, null); if (c) return c;
+  let d = null;
+  try { d = await loadPageQC(n); } catch (e) { console.warn('qc page failed, fallback', e); }
+  if (!d || !d.ayahs || !d.ayahs.length) d = await loadPageLegacy(n);
+  ls.set('pgq' + n, d); return d;
+}
+// Madani page from quran.com: real per-word line numbers + uthmani tajweed markup
+async function loadPageQC(n) {
+  const d = await getJSONRaw(`https://api.quran.com/api/v4/verses/by_page/${n}?language=ar&words=true&word_fields=text_uthmani_tajweed,line_number&fields=verse_key&per_page=50`);
+  if (!d.verses || !d.verses.length) throw new Error('empty page');
+  const ayahs = d.verses.map(v => {
+    const [s, a] = v.verse_key.split(':').map(Number);
+    let w = v.words.filter(x => x.char_type_name === 'word').map(x => {
+      const p = tjcWord(x.text_uthmani_tajweed || x.text || '');
+      return { t: p.plain, html: p.html, r: p.rules, ln: x.line_number || 0 };
+    }).filter(x => norm(x.t));
+    if (stripBism(w.map(x => ({ plain: x.t })), s, a).length < w.length) w = w.slice(4);
+    return { n: a, s, w };
+  }).filter(a => a.w.length);
+  return { num: n, juz: d.verses[0].juz_number || 1, surahs: [...new Set(ayahs.map(a => a.s))], ayahs };
+}
+async function loadPageLegacy(n) {
   const [u, t] = await Promise.all([
     getJSON(`https://api.alquran.cloud/v1/page/${n}/quran-uthmani`),
     getJSON(`https://api.alquran.cloud/v1/page/${n}/quran-tajweed`),
@@ -78,10 +100,9 @@ async function loadPage(n) {
     let tw = tjAyah(t.ayahs[i].text);
     uw = stripBism(uw, a.surah.number, a.numberInSurah); tw = stripBism(tw, a.surah.number, a.numberInSurah);
     const ok = uw.length === tw.length;
-    return { n: a.numberInSurah, s: a.surah.number, w: uw.map((w, k) => ({ t: w.plain, html: ok ? tw[k].html : esc(w.plain), r: ok ? tw[k].rules : [] })) };
+    return { n: a.numberInSurah, s: a.surah.number, w: uw.map((w, k) => ({ t: w.plain, html: ok ? tw[k].html : esc(w.plain), r: ok ? tw[k].rules : [], ln: 0 })) };
   });
-  const d = { num: n, juz: u.ayahs[0].juz, surahs: [...new Set(u.ayahs.map(a => a.surah.number))], ayahs };
-  ls.set('pg' + n, d); return d;
+  return { num: n, juz: u.ayahs[0].juz, surahs: [...new Set(u.ayahs.map(a => a.surah.number))], ayahs };
 }
 // ---------- model ----------
 async function ensureModel() {
@@ -147,13 +168,30 @@ function paintModel() {
 // ---------- view helpers ----------
 function ayahHTML(marks, cursor) {
   let g = 0;
-  return S.ayahs.map((a, ai) => `<span class="ay">${a.w.map((w, wi) => {
+  const word = (a, ai, w, wi) => {
     const m = marks && marks[ai][wi];
     const hid = !S.revealed && !m ? 'hidden-w' : '';
     const cur = cursor === g++ ? 'cur' : '';
     const tjn = m && m.tj && m.tj.length ? 'tjn' : '';
     return `<span class="w ${m ? m.st : ''} ${hid} ${cur} ${tjn}">${w.html || esc(w.t)}</span>`;
-  }).join(' ')}<span class="num">${A2(a.n)}</span></span>`).join(' ');
+  };
+  const hasLn = S.ayahs.some(a => a.w.some(w => w.ln));
+  if (!hasLn) {
+    return S.ayahs.map((a, ai) => `<span class="ay">${a.w.map((w, wi) => word(a, ai, w, wi)).join(' ')}<span class="num">${A2(a.n)}</span></span>`).join(' ');
+  }
+  // real mushaf line boundaries: one .qline per printed line
+  const lines = []; let buf = []; let ln = null;
+  const flush = () => { if (buf.length) { lines.push(buf); buf = []; } };
+  S.ayahs.forEach((a, ai) => {
+    a.w.forEach((w, wi) => {
+      if (w.ln && ln != null && w.ln !== ln) flush();
+      if (w.ln) ln = w.ln;
+      buf.push(word(a, ai, w, wi));
+    });
+    buf.push(`<span class="num">${A2(a.n)}</span>`);
+  });
+  flush();
+  return lines.map(l => `<div class="qline">${l.join(' ')}</div>`).join('');
 }
 function pageTitle() { const s = S.page ? S.page.surahs : []; return s.map(n => 'سورة ' + sname(n)).join(' · '); }
 function pageCard(mode) {
@@ -201,7 +239,7 @@ function barWire() {
   g('pvn', () => openPage(S.pageNum + 1));
 }
 function repaintBar() { const b = document.querySelector('.bar'); if (b) { b.outerHTML = mushafBar(); barWire(); } }
-function setFont(d) { const i = Math.max(0, Math.min(FS.length - 1, fsIdx() + d)); S.font = FS[i]; ls.set('font', S.font); const q = document.getElementById('qt'); if (q) q.style.setProperty('--qfs', S.font + 'px'); repaintBar(); }
+function setFont(d) { const i = Math.max(0, Math.min(FS.length - 1, fsIdx() + d)); S.font = FS[i]; ls.set('font', S.font); const q = document.getElementById('qt'); if (q) { q.style.setProperty('--qfs', S.font + 'px'); fitLines(); } repaintBar(); }
 
 // ---------- mushaf ----------
 async function openPage(n, opt = {}) {
@@ -229,7 +267,7 @@ function mushafScreen() {
   <div class="cap" id="mstat"></div>
   ${navHTML('mushaf')}
   </div>`;
-  barWire(); navWire(); paintModel();
+  barWire(); navWire(); paintModel(); fitLines();
   document.getElementById('mic').onclick = () => startRec();
   document.getElementById('lvl').onclick = cycleLevel;
   ensureModel().catch(() => {});
@@ -288,7 +326,15 @@ function resetLive() {
 }
 function feedAdd(kind, html) { const L = S.live; if (!L) return; (L.feed = L.feed || []).push({ kind, html }); paintFeed(); if (kind === 'bad') { try { navigator.vibrate && navigator.vibrate(60); } catch {} } }
 function paintFeed() { const el = $('#feed'); if (!el || !S.live) return; const f = (S.live.feed || []).slice(-4); el.innerHTML = f.map(x => `<div class="fi ${x.kind}">${x.html}</div>`).join(''); }
-function paintLive() { const el = $('#qt'); if (el) el.innerHTML = ayahHTML(S.live.marks, S.live.pos); const c = el && el.querySelector('.cur'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const pl = $('#pl'); if (pl) pl.innerHTML = `<span>${A2(recPct())}٪</span><span class="track"><i style="width:${recPct()}%"></i></span><span>الصفحة ${A2(S.pageNum)}</span>`; }
+function paintLive() { const el = $('#qt'); if (el) el.innerHTML = ayahHTML(S.live.marks, S.live.pos); fitLines(); const c = el && el.querySelector('.cur'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const pl = $('#pl'); if (pl) pl.innerHTML = `<span>${A2(recPct())}٪</span><span class="track"><i style="width:${recPct()}%"></i></span><span>الصفحة ${A2(S.pageNum)}</span>`; }
+// shrink the page font just enough that the widest printed line fits the card
+function fitLines() {
+  const q = document.getElementById('qt'); if (!q) return;
+  q.style.setProperty('--qfs', S.font + 'px');
+  let minR = 1;
+  q.querySelectorAll('.qline').forEach(l => { if (l.scrollWidth > l.clientWidth && l.clientWidth > 0) minR = Math.min(minR, l.clientWidth / l.scrollWidth); });
+  if (minR < 1) q.style.setProperty('--qfs', Math.max(17, Math.floor(S.font * minR)) + 'px');
+}
 function pushSegment(pcm) {
   const L = S.live; L.pending++; paintStatus();
   const pcmTj = tjOn() && S.tjAsr ? pcm.slice() : null;
@@ -498,7 +544,7 @@ function recScreen() {
     </div>
   </div>
   </div>`;
-  barWire(); paintModel(); paintFeed();
+  barWire(); paintModel(); paintFeed(); fitLines();
   document.getElementById('mic').onclick = () => { if (S.rec) stopRec(); else startRec(); };
   document.getElementById('lvl').onclick = cycleLevel;
   const st = document.getElementById('stop'); if (st) st.onclick = () => stopRec();
@@ -534,7 +580,8 @@ function showResult() {
   const heard = S.live.heard.join(' ');
   const marks = S.live.marks.map(r => r.map(m => m || { st: 'missing' }));
   const flat = S.live.flat; const words = flat.map(f => marks[f.ai][f.wi]);
-  const sc = score(words); const okN = words.filter(w => w.st === 'ok' || w.st === 'close').length;
+  const okN = words.filter(w => w.st === 'ok' || w.st === 'close').length;
+  const sc = words.length ? Math.round(100 * okN / words.length) : 0;
   const items = [];
   S.ayahs.forEach((a, ai) => a.w.forEach((w, wi) => { const m = marks[ai][wi]; if (m.st === 'wrong' || m.st === 'missing') items.push({ a, w, m, tag: errTag(m, w) }); }));
   const name = sname(S.curSurah);
@@ -545,9 +592,10 @@ function showResult() {
   ls.set('hist', h.slice(0, 400));
   const taskMsg = completeTask(sc);
   S.revealed = true;
+  const multi = S.page && S.page.surahs.length > 1;
   const rows = items.slice(0, 40).map(x => `<div class="mist">
     <span class="ano">${A2(x.a.n)}</span>
-    <span class="mid"><span class="wbox">${x.w.html || esc(x.w.t)}</span><span class="heard">${x.m.st === 'missing' ? 'ما اتسمعتش' : 'سُمِع <b>' + esc(x.m.heard || '') + '</b>'}</span></span>
+    <span class="mid"><span class="wbox">${x.w.html || esc(x.w.t)}</span><span class="heard">${multi ? esc(sname(x.a.s)) + ' · ' : ''}${x.m.st === 'missing' ? 'ما اتسمعتش' : 'سُمِع <b>' + esc(x.m.heard || '') + '</b>'}</span></span>
     <span class="tag">${x.tag}</span></div>`).join('');
   app.innerHTML = `<div class="scr">
   ${simpleBar('النتيجة', `سورة ${name} · صفحة ${A2(S.pageNum)} · الآيات ${A2(a0)}–${A2(a1)}`)}

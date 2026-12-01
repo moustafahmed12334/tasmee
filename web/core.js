@@ -128,3 +128,38 @@ export function tjAyah(text) {
     return { plain, html, rules };
   }).filter(w => norm(w.plain));
 }
+
+// quran.com tajweed markup: <rule class=xyz>…</rule>, possibly nested. Char-by-char parse,
+// innermost class colours, all classes collected as rule codes (TJ keys).
+export const TJC = {
+  ghunnah: 'g', ham_wasl: 'h', slnt: 's', laam_shamsiyah: 'l', custom: 's',
+  idgham_ghunnah: 'a', idgham_wo_ghunnah: 'u', idgham_shafawi: 'w',
+  ikhafa: 'f', ikhafa_shafawi: 'c', iqlab: 'i',
+  madda_normal: 'n', madda_permissible: 'p', madda_necessary: 'm',
+  madda_obligatory_monfasel: 'o', madda_obligatory_mottasel: 'o', madda_lazim: 'o',
+  qalaqah: 'q',
+};
+export function tjcWord(text) {
+  const chars = []; const stack = []; let i = 0;
+  while (i < text.length) {
+    if (text.startsWith('<rule class=', i)) {
+      const m = /^<rule class=([a-z_]+)>/.exec(text.slice(i, i + 40));
+      if (m) { stack.push(m[1]); i += m[0].length; continue; }
+    }
+    if (text.startsWith('</rule>', i)) { if (stack.length) stack.pop(); i += 7; continue; }
+    const c = text[i];
+    if (c !== '<' && c !== '>') chars.push({ ch: c, r: stack.length ? stack[stack.length - 1] : '' });
+    i++;
+  }
+  const plain = chars.map(x => x.ch).join('');
+  const rules = [...new Set(chars.map(x => TJC[x.r]).filter(Boolean))];
+  let html = '', j = 0;
+  while (j < chars.length) {
+    const k = chars[j].r; let k2 = j + 1;
+    while (k2 < chars.length && chars[k2].r === k) k2++;
+    const seg = chars.slice(j, k2).map(x => x.ch).join('');
+    html += k && TJC[k] ? `<span class="tj tj-${(TJ[TJC[k]] || [, 'x'])[1]}">${seg}</span>` : seg;
+    j = k2;
+  }
+  return { plain, html, rules };
+}
