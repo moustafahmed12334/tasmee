@@ -40,7 +40,7 @@ const IC = {
 };
 
 const S = {
-  meta: null, page: null, pageNum: ls.get('page', 3), font: ls.get('font', 30), night: ls.get('night', true),
+  meta: null, page: null, pageNum: ls.get('page', 3), font: ls.get('font', 35), night: ls.get('night', true),
   full: false, revealed: true, tab: 'mushaf', fihTab: 'surah', fihJuz: null,
   model: { state: 'idle', pct: 0 }, asr: null, ayahs: [], curSurah: 1, live: null, rec: null,
   msh: { i: 0 }, audio: null, player: null, mshRec: ls.get('reciter', 'Husary_128kbps'),
@@ -52,6 +52,8 @@ const LVLD = { 1: 'الكلمات بس: غلط أو ناقصة أو قفز، م�
 const tjFilter = (n) => { const l = LVL(); if (l === 1) return []; if (l === 3) return n; return n.filter(x => x.kind === 'letter' || x.kind === 'madd'); };
 const FS = [26, 28, 30, 32, 35];
 const MUSHAF_K = 0.693;
+const ZOOM = [0.80, 0.85, 0.90, 0.95, 1.00];
+const PREV_FS = [19, 21, 23, 24, 25];
 const fsIdx = () => Math.max(0, FS.indexOf(S.font) < 0 ? 2 : FS.indexOf(S.font));
 
 // ---------- data ----------
@@ -181,8 +183,9 @@ function ayahHTML(marks, cursor, plain) {
     const hid = !S.revealed && !m ? 'hidden-w' : '';
     const cur = cursor === g++ ? 'cur' : '';
     const tjn = m && m.tj && m.tj.length ? 'tjn' : '';
-    const tjw = plain ? '' : tjWordClass(w);
-    return `<span class="w ${m ? m.st : ''} ${hid} ${cur} ${tjn} ${tjw}">${esc(w.t)}</span>`;
+    // tajweed colours sit on the letters that carry the rule (r8), not on the whole word
+    const inner = !plain && tjOn() && w.html ? w.html : esc(w.t);
+    return `<span class="w ${m ? m.st : ''} ${hid} ${cur} ${tjn}">${inner}</span>`;
   };
   const hasLn = S.ayahs.some(a => a.w.some(w => w.ln));
   if (!hasLn) {
@@ -208,14 +211,25 @@ function pageCard(mode) {
   const cur = mode === 'rec' && S.live ? S.live.pos : -1;
   const pct = mode === 'rec' ? recPct() : 0;
   return `<div class="page">
-  <div class="page-hd"><span>الجزء ${A2(S.page ? S.page.juz : 1)}</span><button class="sn" id="fihris" style="background:none;border:0;padding:0">${pageTitle()}</button><button class="orn" id="setg" aria-label="الإعدادات">✳</button></div>
+  <div class="page-hd"><span>الجزء ${A2(S.page ? S.page.juz : 1)}</span><button class="sn" id="sntitle" style="background:none;border:0;padding:0">${pageTitle()}</button><button class="orn" id="setg" aria-label="الإعدادات">✳</button></div>
   <div class="qtext" id="qt" style="--qfs:${S.font}px">${ayahHTML(marks, cur, mode === 'rec')}</div>
   ${mode === 'rec' ? `<div class="progline" id="pl"><span class="pg">الصفحة ${A2(S.pageNum)}</span><span class="track"><i style="width:${pct}%"></i><b style="inset-inline-start:${pct}%"></b></span><span class="pc">${A2(pct)}٪</span></div>`
     : `<div class="page-ft"><button id="pvp" aria-label="الصفحة السابقة">›</button><span class="pg">${A2(S.pageNum)}</span><button id="pvn" aria-label="الصفحة التالية">‹</button></div>`}
   </div>`;
 }
-const LEG = [['غُنّة', 'var(--ghunna)'], ['إخفاء', 'var(--ikhfa)'], ['إدغام', 'var(--idgham)'], ['إقلاب', 'var(--iqlab)'], ['قلقلة', 'var(--qalq)'], ['مد', 'var(--madd)'], ['ما لا ينطق', 'var(--silent)']];
-function legendHTML() { return `<div class="legend">${LEG.map(([t, c]) => `<span>${t}${c.split(',').map(x => `<i style="background:${x}"></i>`).join('')}</span>`).join('')}</div>`; }
+const LEG = [['غُنّة', 'ghunna'], ['إخفاء', 'ikhfa'], ['إدغام', 'idgham'], ['إقلاب', 'iqlab'], ['قلقلة', 'qalq'], ['مد', 'madd'], ['ما لا ينطق', 'silent']];
+// the key shows exactly the rule kinds coloured on this page, one for one
+function pageRules() {
+  const set = new Set();
+  if (!S.ayahs) return set;
+  S.ayahs.forEach(a => a.w.forEach(w => (w.segs || []).forEach(sg => { if (sg[2] && sg[2] !== 'x') set.add(sg[2]); })));
+  return set;
+}
+function legendHTML() {
+  if (!tjOn()) return '';
+  const have = pageRules(); if (!have.size) return '';
+  return `<div class="legend">${LEG.filter(([, k]) => have.has(k)).map(([t, k]) => `<span>${t}<i style="background:var(--${k})"></i></span>`).join('')}</div>`;
+}
 function navHTML(active) {
   const t = [['hifz', 'حفظ', IC.bookmark], ['mushaf', 'مصحف', IC.book], ['mash', 'مشايخ', IC.people]];
   return `<nav class="nav">${t.map(([k, l, i]) => `<button data-go="${k}" class="${k === active ? 'on' : ''}">${i}<span>${l}</span></button>`).join('')}</nav>`;
@@ -229,7 +243,7 @@ function mushafBar() {
     <button class="ibtn ${S.night ? 'on' : ''}" id="night" aria-label="وضع ليلي">${IC.moon}</button>
     <button class="ibtn" id="fmin" aria-label="تصغير الخط">${IC.minus}</button>
     <span class="fsize">${A2(fsIdx() + 1)}</span>
-    <button class="ibtn" id="fplus" aria-label="تكبير الخط">${IC.plus}</button>
+    <button class="ibtn" id="fplus" aria-label="تكبير الخط" ${fsIdx() >= FS.length - 1 ? 'disabled' : ''}>${IC.plus}</button>
     <button class="ibtn ${S.revealed ? '' : 'on'}" id="eye" aria-label="إخفاء الصفحة">${S.revealed ? IC.eyeoff : IC.eye}</button>
     <button class="ibtn ${S.full ? 'on' : ''}" id="full" aria-label="ملء الشاشة">${IC.full}</button>
   </div></div>`;
@@ -237,8 +251,9 @@ function mushafBar() {
 function barWire() {
   const g = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
   g('fihris', () => fihrisScreen());
+  g('sntitle', () => fihrisScreen());
   g('setg', () => settingsScreen());
-  g('tjb', () => { ls.set('tj', !tjOn()); if (tjOn() && S.model.state === 'ready') ensureTajweed().catch(() => {}); repaintBar(); });
+  g('tjb', () => { ls.set('tj', !tjOn()); repaintBar(); repaintPage(); });
   g('night', () => { S.night = !S.night; ls.set('night', S.night); document.body.classList.toggle('night', S.night); repaintBar(); });
   g('fmin', () => setFont(-1));
   g('fplus', () => setFont(1));
@@ -248,6 +263,15 @@ function barWire() {
   g('pvn', () => openPage(S.pageNum + 1));
 }
 function repaintBar() { const b = document.querySelector('.bar'); if (b) { b.outerHTML = mushafBar(); barWire(); } }
+// redraw the page text and the tajweed key in place (after the تجويد switch)
+function repaintPage() {
+  const scr = document.querySelector('.scr.mushaf');
+  const q = document.getElementById('qt');
+  if (q) { q.innerHTML = scr && scr.classList.contains('rec') && S.live ? ayahHTML(S.live.marks, S.live.pos, true) : ayahHTML(null, -1); fitLines(); }
+  const lg = document.querySelector('.legend'); const h = legendHTML();
+  if (lg) { if (h) lg.outerHTML = h; else lg.remove(); }
+  else if (h) { const mic = document.querySelector('.scr.mushaf .microw'); if (mic) mic.insertAdjacentHTML('beforebegin', h); }
+}
 function setFont(d) { const i = Math.max(0, Math.min(FS.length - 1, fsIdx() + d)); S.font = FS[i]; ls.set('font', S.font); const q = document.getElementById('qt'); if (q) { q.style.setProperty('--qfs', S.font + 'px'); fitLines(); } repaintBar(); }
 
 // ---------- mushaf ----------
@@ -312,12 +336,15 @@ async function fihrisScreen() {
   let pa = Math.max(1, S.fihSel - 3), pb = pa + WIN - 1; if (pb > 604) { pb = 604; pa = pb - (WIN - 1); }
   const pChips = []; for (let p = pa; p <= pb; p++) pChips.push(`<button class="pchip ${p === S.fihSel ? 'on' : ''}" data-p="${p}">${A2(p)}</button>`);
   const juzRows = S.meta.juzs.map((_, i) => `<button class="srow2 ${i + 1 === S.fihJuz ? 'on' : ''}" data-j="${i + 1}"><span class="n">${A2(i + 1)}</span><span class="nm"><b>الجزء ${A2(i + 1)}</b><span>يبدأ في صفحة ${A2(juzStartPage(i + 1))}</span></span><span class="pgno">${A2(juzStartPage(i + 1))}</span></button>`).join('');
+  // every page of the mushaf, so the الصفحات tab is a page list and not a copy of the surah list
+  const pgRows = S.meta.pages.map((r, i) => `<button class="srow2 ${i + 1 === S.fihSel ? 'on' : ''}" data-p="${i + 1}"><span class="n">${A2(i + 1)}</span><span class="nm"><b>صفحة ${A2(i + 1)}</b><span>${sname(r.surah)} · آية ${A2(r.ayah)}</span></span><span class="pgno">${A2(i + 1)}</span></button>`).join('');
   app.innerHTML = `<div class="scr fih">
   ${simpleBar('اختيار السورة والصفحة')}
   <div class="seg" id="tabs"><button data-t="surah" class="${tab === 'surah' ? 'on' : ''}">السور</button><button data-t="juz" class="${tab === 'juz' ? 'on' : ''}">الأجزاء</button><button data-t="page" class="${tab === 'page' ? 'on' : ''}">الصفحات</button></div>
+  ${tab === 'surah' ? `<div class="fsearch"><input id="fq" type="search" placeholder="دور على سورة بالاسم أو الرقم" autocomplete="off"></div>` : ''}
   <div class="flabel">الجزء</div>
   <div class="chips7">${juzChips.join('')}</div>
-  <div class="card flist" id="flist">${tab === 'juz' ? juzRows : rows}</div>
+  <div class="card flist" id="flist">${tab === 'juz' ? juzRows : tab === 'page' ? pgRows : rows}</div>
   <div class="card fpage">
     <div class="flabel in">صفحات سورة ${selSur.name.replace(/^سُورَةُ\s*/, '')}</div>
     <div class="chips7">${pChips.join('')}</div>
@@ -328,27 +355,19 @@ async function fihrisScreen() {
   const fl = document.getElementById('flist'), onr = fl && fl.querySelector('.srow2.on');
   if (fl && onr) { const rt2 = onr.offsetTop, rh = onr.offsetHeight, vh = fl.clientHeight; if (rt2 < fl.scrollTop || rt2 + rh > fl.scrollTop + vh) fl.scrollTop = Math.max(0, rt2 - vh / 2 + rh / 2); }
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { S.fihTab = b.dataset.t; fihrisScreen(); });
+  const fq = document.getElementById('fq');
+  if (fq) fq.oninput = () => {
+    const v = fq.value.trim(); const nv = norm(v); const av = v.replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]);
+    document.querySelectorAll('#flist .srow2').forEach(r => {
+      const nm = norm((r.querySelector('b') || {}).textContent || ''); const nu = (r.querySelector('.n') || {}).textContent || '';
+      r.style.display = !v || nm.includes(nv) || nu === av || nu === v ? '' : 'none';
+    });
+  };
   document.querySelectorAll('.jchip').forEach(b => b.onclick = () => { S.fihJuz = +b.dataset.j; S.fihSel = juzStartPage(S.fihJuz); fihrisScreen(); });
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { S.fihSel = +b.dataset.p; fihrisScreen(); });
   document.getElementById('goP').onclick = () => { const p = S.fihSel; S.fihSel = null; openPage(p); };
 }
 
-// Tajweed colouring, one colour per word. Arabic shaping breaks at every element boundary,
-// so a word can only carry a single colour if it is to keep its joined letter forms. The word
-// takes the rule that covers most of its letters (priority order breaks ties).
-const TJ_PRI = ['ghunna', 'ikhfa', 'idgham', 'iqlab', 'qalq'];
-function tjWordClass(w) {
-  const segs = w.segs;
-  if (!segs || !segs.length) return '';
-  const n = {}; let total = 0;
-  segs.forEach(([s, e, cls]) => { n[cls] = (n[cls] || 0) + (e - s); total += e - s; });
-  const pick = list => { let best = null, bestN = 0; list.forEach(cls => { if ((n[cls] || 0) > bestN) { best = cls; bestN = n[cls]; } }); return bestN ? best : null; };
-  let cls = pick(TJ_PRI);
-  // madd and silent letters are everywhere; colour the whole word only when they carry it
-  if (!cls && total && (n.madd || 0) / total >= 0.45) cls = 'madd';
-  if (!cls && total && (n.silent || 0) / total >= 0.45) cls = 'silent';
-  return cls ? 'tjw tj-' + cls : '';
-}
 function resetLive() {
   const flat = S.ayahs.flatMap((a, ai) => a.w.map((w, wi) => ({ ai, wi, t: w.t })));
   S.live = { flat, marks: S.ayahs.map(a => a.w.map(() => null)), pos: 0, heard: [], queue: Promise.resolve(), pending: 0 };
@@ -361,7 +380,9 @@ function fitLines() {
   const q = document.getElementById('qt'); if (!q) return;
   // r8 proportion: the mushaf text sits at half the slider value (30 -> 15px), same line pitch as the mockup
   const recMode = !!document.querySelector('.scr.mushaf.rec');
-  const base = Math.max(12, Math.round(S.font * MUSHAF_K * (recMode ? 0.82 : 1)));
+  // the page is fitted to the card, so the slider is a zoom on that fitted size: 1.00 at the top
+  // of the range (the approved look) down to 0.80. A fixed base keeps the fit itself stable.
+  const base = Math.max(12, Math.round(30 * MUSHAF_K * (recMode ? 0.82 : 1)));
   q.style.setProperty('--qfs', base + 'px');
   let minR = 1;
   const cw = q.clientWidth;
@@ -372,7 +393,7 @@ function fitLines() {
   });
   // let the page grow to fill the line width like r8 does: smaller word gaps, denser line
   const grow = Math.min(Math.max(minR, 1), 1.09);
-  q.style.setProperty('--qfs', Math.max(12, Math.floor(base * Math.min(minR, grow))) + 'px');
+  q.style.setProperty('--qfs', Math.max(12, Math.floor(base * Math.min(minR, grow) * ZOOM[fsIdx()])) + 'px');
   // the page must fill the card: the line pitch follows the card height (0.82 is the r8 proportion
   // at 364x765), never a fixed 30.33px, so no dead band appears on taller screens
   const pt = parseFloat(getComputedStyle(q).paddingTop) || 0;
@@ -757,6 +778,11 @@ function mashScreen() {
   </div>`;
   backWire(); navWire();
   document.getElementById('play').onclick = () => { if (S.player && S.player.playing) mashPause(); else mashPlay(); };
+  const sk = document.getElementById('seek');
+  if (sk) sk.onclick = (e) => {
+    const r = sk.getBoundingClientRect(); const p = Math.min(1, Math.max(0, (r.right - e.clientX) / r.width));
+    if (S.audio && S.audio.duration) { S.audio.currentTime = p * S.audio.duration; if (S.player) { S.player.t = S.audio.currentTime; S.player.d = S.audio.duration; } paintPlayer(); }
+  };
   document.getElementById('prev').onclick = () => { S.msh.i = Math.max(0, S.msh.i - 1); mashScreen(); };
   document.getElementById('next').onclick = () => { S.msh.i = Math.min(S.ayahs.length - 1, S.msh.i + 1); mashScreen(); };
   document.getElementById('rate').onclick = () => { const r = [1, 1.5, 1.25, 0.75]; const cur = S.player ? S.player.rate : 1; const nx = r[(r.indexOf(cur) + 1) % r.length]; if (S.audio) S.audio.playbackRate = nx; if (S.player) S.player.rate = nx; document.getElementById('rate').textContent = A2(String(nx)) + '×'; };
@@ -840,9 +866,9 @@ function settingsScreen() {
   const a = S.page && S.ayahs[0];
   const rec = RECITERS.find(r => r.k === S.mshRec) || RECITERS[0];
   app.innerHTML = `<div class="scr set">${simpleBar('الإعدادات')}
-  <div class="card prevcard"><div class="q">ٱللَّهُ لَا يَسْتَهْزِئُ بِهِمْ</div><div class="cap2">معاينة حجم الخط ${A2(fsIdx() + 1)}</div></div>
+  <div class="card prevcard"><div class="q" style="font-size:${PREV_FS[fsIdx()]}px">ٱللَّهُ لَا يَسْتَهْزِئُ بِهِمْ</div><div class="cap2">معاينة حجم الخط ${A2(fsIdx() + 1)}</div></div>
   <div class="card scard">
-    <div class="srow"><span class="t">حجم الخط</span><span class="stepper"><button class="ibtn" id="fmin">${IC.minus}</button><span class="fsize">${A2(fsIdx() + 1)}</span><button class="ibtn" id="fplus">${IC.plus}</button></span></div>
+    <div class="srow"><span class="t">حجم الخط</span><span class="stepper"><button class="ibtn" id="fmin">${IC.minus}</button><span class="fsize">${A2(fsIdx() + 1)}</span><button class="ibtn" id="fplus" ${fsIdx() >= FS.length - 1 ? 'disabled' : ''}>${IC.plus}</button></span></div>
     <div class="srow"><span class="t">الوضع الليلي</span><div class="sw ${S.night ? 'on' : ''}" id="night"></div></div>
     <div class="srow"><span class="t">التجويد<div class="s">تلوين أحكام التجويد في المصحف</div></span><div class="sw ${tjOn() ? 'on' : ''}" id="tjsw"></div></div>
     <div class="srow"><span class="t">المستوى</span><span class="lvl seg">${[1, 2, 3].map(v => `<button class="lv ${LVL() === v ? 'on' : ''}" data-v="${v}">${LVLN[v]}</button>`).join('')}</span></div>
@@ -855,7 +881,7 @@ function settingsScreen() {
   document.getElementById('fmin').onclick = () => { setFont(-1); settingsScreen(); };
   document.getElementById('fplus').onclick = () => { setFont(1); settingsScreen(); };
   document.getElementById('night').onclick = () => { S.night = !S.night; ls.set('night', S.night); document.body.classList.toggle('night', S.night); settingsScreen(); };
-  document.getElementById('tjsw').onclick = () => { ls.set('tj', !tjOn()); if (tjOn() && S.model.state === 'ready') ensureTajweed().catch(() => {}); settingsScreen(); };
+  document.getElementById('tjsw').onclick = () => { ls.set('tj', !tjOn()); settingsScreen(); };
   document.querySelectorAll('.lv').forEach(b => b.onclick = () => { ls.set('lvl', +b.dataset.v); settingsScreen(); });
   document.getElementById('rc').onchange = (e) => { S.mshRec = e.target.value; ls.set('reciter', S.mshRec); settingsScreen(); };
   const wmt = document.getElementById('wmt'); if (wmt) wmt.onclick = () => { const on = !ls.get('wm', false); ls.set('wm', on); if (on) { ls.set('tj', true); ensureTajweed().catch(() => {}); } settingsScreen(); };

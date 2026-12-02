@@ -29,6 +29,7 @@ button{font-family:inherit;cursor:pointer}
 .ibtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ibtn:active{background:rgba(217,185,112,.18)}
 .ibtn.on{background:rgba(217,185,112,.18);border-color:var(--line2);color:var(--gold2)}
+.ibtn[disabled]{opacity:.32;pointer-events:none}
 .tools{display:flex;align-items:center;gap:7px;margin-inline-end:auto}
 .pill{border-radius:999px;padding:0 12px;height:35px;display:grid;place-items:center;font-size:14px;font-weight:600;border:1px solid var(--line2);background:rgba(217,185,112,.08);color:var(--gold2)}
 .pill.off{opacity:.45}
@@ -226,6 +227,10 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.mushaf .legend i{width:4px;height:4px}
 .scr.mushaf .legend span{gap:3px}
 .scr.mushaf .legend span+span{border-inline-start:1px solid rgba(255,255,255,.10);padding-inline-start:6px}
+.fsearch{margin:2px 0 0}
+.fsearch input{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:9px 12px;color:var(--ink);font-family:inherit;font-size:13px}
+.fsearch input::placeholder{color:var(--mut)}
+.scr.mushaf.rec .qtext .tj{color:var(--ink)!important}
 .scr.mushaf .microw{margin-top:4px;height:37px;flex:none;gap:11px;padding:0}
 .scr.mushaf .mic{width:37px;height:37px;box-shadow:0 0 0 4px rgba(217,185,112,.07),0 4px 16px rgba(0,0,0,.35)}
 .scr.mushaf .mic svg{width:20px;height:20px}
