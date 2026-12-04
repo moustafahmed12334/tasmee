@@ -193,10 +193,19 @@ function ayahHTML(marks, cursor, plain) {
   if (!hasLn) {
     return S.ayahs.map((a, ai) => `<span class="ay">${a.w.map((w, wi) => word(a, ai, w, wi)).join(' ')}<span class="num"><i></i><u>${A2(a.n)}</u></span></span>`).join(' ');
   }
-  // real mushaf line boundaries: one .qline per printed line
-  const lines = []; let buf = []; let ln = null;
-  const flush = () => { if (buf.length) { lines.push(buf); buf = []; } };
+  // real mushaf line boundaries: one .qline per printed line, and a header + basmala row
+  // wherever a new surah starts, the way the printed page separates them
+  const lines = []; let buf = []; let ln = null; let prevS = null;
+  const flush = () => { if (buf.length) { lines.push(`<div class="qline">${buf.join(' ')}</div>`); buf = []; } };
+  const sep = (sn) => {
+    flush();
+    lines.push(`<div class="qsep"><span>سورة ${sname(sn)}</span></div>`);
+    if (sn !== 9) lines.push(`<div class="qbas">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>`);
+  };
   S.ayahs.forEach((a, ai) => {
+    if (prevS !== null && a.s !== prevS) sep(a.s);
+    else if (prevS === null && a.n === 1 && a.s !== 1 && ai === 0) sep(a.s);
+    prevS = a.s;
     a.w.forEach((w, wi) => {
       if (w.ln && ln != null && w.ln !== ln) flush();
       if (w.ln) ln = w.ln;
@@ -205,7 +214,7 @@ function ayahHTML(marks, cursor, plain) {
     buf.push(`<span class="num"><i></i><u>${A2(a.n)}</u></span>`);
   });
   flush();
-  return lines.map(l => `<div class="qline">${l.join(' ')}</div>`).join('');
+  return lines.join('');
 }
 function pageTitle() { const s = S.page ? S.page.surahs : []; return s.map(n => 'سورة ' + sname(n)).join(' · '); }
 function pageCard(mode) {
@@ -465,8 +474,136 @@ function feedAdd(kind, html) { const L = S.live; if (!L) return; (L.feed = L.fee
 function paintFeed() { const el = $('#feed'); if (!el || !S.live) return; const f = (S.live.feed || []).slice(-4); el.innerHTML = f.map(x => `<div class="fi ${x.kind}">${x.html}</div>`).join(''); }
 function paintLive() { const el = $('#qt'); if (el) el.innerHTML = ayahHTML(S.live.marks, S.live.pos); fitLines(); const c = el && el.querySelector('.cur'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const pl = $('#pl'); if (pl) pl.innerHTML = `<span class="pg">الصفحة ${A2(S.pageNum)}</span><span class="track"><i style="width:${recPct()}%"></i><b style="inset-inline-start:${recPct()}%"></b></span><span class="pc">${A2(recPct())}٪</span>`; }
 // shrink the page font just enough that the widest printed line fits the card
+// ---- kashida justification -------------------------------------------------
+// The printed mushaf fills a short line by lengthening the joins inside its words, never by
+// widening the gaps between them. A word that carries a tajweed colour break is left alone (its
+// painted overlay is measured against the original text), and the last word of a line is never
+// stretched, so no line ends on a long tail.
+const KJOIN = new Set('بتثجحخسشصضطظعغفقكلمنهيئى'.split(''));
+const KMARK = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/;
+let _kwCache = { key: '', w: 0 };
+function kashidaWidth(q) {
+  const cs = getComputedStyle(q);
+  const key = cs.fontSize + '|' + cs.fontFamily + '|' + cs.lineHeight;
+  if (_kwCache.key === key && _kwCache.w) return _kwCache.w;
+  const box = document.createElement('span');
+  box.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:inherit';
+  box.textContent = 'بب';
+  q.appendChild(box);
+  const two = box.getBoundingClientRect().width;
+  box.textContent = 'بـب';
+  const three = box.getBoundingClientRect().width;
+  box.remove();
+  const w = Math.max(1.5, three - two);
+  _kwCache = { key, w };
+  return w;
+}
+function kashidaPoints(base, pts, count) {
+  if (count <= 0 || !pts.length) return [];
+  const take = Math.min(count, pts.length);
+  const step = Math.max(1, Math.floor(pts.length / take));
+  const chosen = new Set();
+  for (let i = 0; i < pts.length && chosen.size < take; i += step) chosen.add(pts[i]);
+  for (let i = 0; i < pts.length && chosen.size < take; i++) chosen.add(pts[i]);
+  return [...chosen].sort((a, b) => a - b);
+}
+function kashidaText(base, pts, count) {
+  if (count <= 0 || !pts.length) return base;
+  const chosen = new Set(kashidaPoints(base, pts, count));
+  let out = ''; let last = -9;
+  for (let i = 0; i < base.length; i++) {
+    if (chosen.has(i) && i - last > 1) { out += '\u0640'; last = i; }
+    out += base[i];
+  }
+  return out;
+}
+function justifyKashida() {
+  const q = document.getElementById('qt');
+  if (!q || document.querySelector('.scr.mushaf.rec')) return;
+  const avail = q.clientWidth - (parseFloat(getComputedStyle(q).paddingInlineStart) || 0) - (parseFloat(getComputedStyle(q).paddingInlineEnd) || 0);
+  if (!avail || avail < 40) return;
+  const KW = kashidaWidth(q);
+  q.querySelectorAll('.qline').forEach(ln => {
+    const kids = [...ln.children];
+    if (kids.length < 2) return;
+    // every pass starts from the page's own text, so passes never stack kashidas
+    kids.forEach(k => {
+      if (k.dataset.ot == null && k.classList.contains('w') && k.firstChild && k.firstChild.nodeType === 3) k.dataset.ot = k.firstChild.textContent;
+      if (k.dataset.ot != null && k.firstChild && k.firstChild.nodeType === 3 && k.firstChild.textContent !== k.dataset.ot) k.firstChild.textContent = k.dataset.ot;
+    });
+    const width = () => kids.reduce((a, k) => a + k.getBoundingClientRect().width, 0);
+    let need = avail - width();
+    if (need < KW * 0.75) return;
+    const cands = [];
+    kids.forEach((k, i) => {
+      if (!k.classList.contains('w')) return;
+      const isLast = i === kids.length - 1;
+      const t = k.firstChild;
+      if (!t || t.nodeType !== 3) return;
+      const base = t.textContent;
+      if (!base || base.length < 2) return;
+      // a join point sits before a letter, after the last mark of the letter that precedes it
+      const pts = [];
+      for (let p = 1; p < base.length; p++) {
+        const ch = base[p];
+        if (KMARK.test(ch) || ch === '\u0640') continue;
+        let b = p - 1;
+        while (b >= 0 && (KMARK.test(base[b]) || base[b] === '\u0640')) b--;
+        if (b >= 0 && KJOIN.has(base[b])) pts.push(p);
+      }
+      // the last word may stretch anywhere except its own final letter, so no line ends on a tail
+      if (isLast) { let lastLetter = base.length - 1; while (lastLetter >= 0 && KMARK.test(base[lastLetter])) lastLetter--; for (let i2 = pts.length - 1; i2 >= 0; i2--) if (pts[i2] >= lastLetter) pts.splice(i2, 1); }
+      if (pts.length) cands.push({ k, t, base, pts });
+    });
+    if (!cands.length) return;
+    const cap = cands.reduce((a, c) => a + c.pts.length, 0);
+    let count = Math.min(Math.floor(need / KW), cap);
+    if (count < 1) return;
+    const build = (n) => {
+      const per = cands.map(() => 0);
+      let left = n; let guard = 0;
+      while (left > 0 && guard++ < 400) {
+        let moved = false;
+        for (let i = 0; i < cands.length && left > 0; i++) {
+          if (per[i] < cands[i].pts.length) { per[i]++; left--; moved = true; }
+        }
+        if (!moved) break;
+      }
+      cands.forEach((c, i) => {
+        const chosen = per[i] ? kashidaPoints(c.base, c.pts, per[i]) : [];
+        const txt = per[i] ? kashidaText(c.base, c.pts, per[i]) : c.base;
+        if (c.t.textContent !== txt) c.t.textContent = txt;
+        // a rule span inside this word was measured against the original text: shift its offsets by
+        // the kashidas inserted before it, so the colour stays on exactly the same letters
+        if (chosen.length && c.k.dataset.tj) {
+          try {
+            const segs = JSON.parse(c.k.dataset.tj);
+            const sh = (x) => { let n = 0; for (const q of chosen) if (q < x) n++; return x + n; };
+            c.k.dataset.tj = JSON.stringify(segs.map(([a, b, cl]) => [sh(a), sh(b), cl]));
+          } catch (e) { /* leave the span as it was */ }
+        }
+      });
+      return width();
+    };
+    let w = build(count);
+    for (let g = 0; g < 24; g++) {
+      const d = avail - w;
+      if (Math.abs(d) <= KW * 0.5) break;
+      if (d < 0) { if (count <= 0) break; count = Math.max(0, count - Math.max(1, Math.ceil((-d) / KW))); w = build(count); }
+      else { if (count >= cap) break; count = Math.min(cap, count + Math.max(1, Math.ceil(d / KW))); w = build(count); }
+    }
+    // never let a line run past the card
+    while (w > avail + 0.3 && count > 0) { count--; w = build(count); }
+  });
+}
+function resetKashida(q) {
+  q.querySelectorAll('.w').forEach(k => {
+    if (k.dataset.ot != null && k.firstChild && k.firstChild.nodeType === 3 && k.firstChild.textContent !== k.dataset.ot) k.firstChild.textContent = k.dataset.ot;
+  });
+}
 function fitLines() {
   const q = document.getElementById('qt'); if (!q) return;
+  resetKashida(q);
   // r8 proportion: the mushaf text sits at half the slider value (30 -> 15px), same line pitch as the mockup
   const recMode = !!document.querySelector('.scr.mushaf.rec');
   // the page is fitted to the card, so the slider is a zoom on that fitted size: 1.00 at the top
@@ -488,7 +625,7 @@ function fitLines() {
   const pt = parseFloat(getComputedStyle(q).paddingTop) || 0;
   const avail = q.clientHeight - pt;
   if (avail > 0) {
-    const rows = q.querySelectorAll('.qline').length || 15;
+    const rows = q.children.length || 15;
     const fs = parseFloat(getComputedStyle(q).fontSize) || 19;
     // fill the card: pitch = available height / printed lines, clamped so lines never collide
     const fit = avail / rows;
@@ -497,6 +634,18 @@ function fitLines() {
     // the first pass can run before the card has its final height: measure once more after layout settles
     if (!q.dataset.lhfix) { q.dataset.lhfix = '1'; setTimeout(() => { q.dataset.lhfix = ''; if (document.getElementById('qt')) fitLines(); }, 280); }
   }
+  // the surah header and basmala rows cost text lines: if the page no longer fits the card,
+  // step the type down until it does, then let the kashida fill what is left
+  for (let g = 0; g < 24 && q.scrollHeight > q.clientHeight + 1; g++) {
+    const cur = parseFloat(getComputedStyle(q).fontSize) || 19;
+    if (cur <= 12) break;
+    q.style.setProperty('--qfs', Math.max(12, Math.floor(cur) - 1) + 'px');
+    const rows2 = q.children.length || 15;
+    const avail2 = q.clientHeight - (parseFloat(getComputedStyle(q).paddingTop) || 0);
+    const fs2 = parseFloat(getComputedStyle(q).fontSize) || 19;
+    if (avail2 > 0) q.style.setProperty('--qlh', Math.max(fs2 * 1.25, Math.min(fs2 * 2.9, avail2 / rows2)).toFixed(2) + 'px');
+  }
+  justifyKashida();
   // the webfont is wider than the fallback: measure again once it is really loaded
   if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
   tjPaint();
