@@ -199,19 +199,21 @@ function ayahHTML(marks, cursor, plain) {
   if (BREAKS !== 'printed') {
     // natural wrapping: the browser breaks where the width runs out, so every line is naturally
     // almost full and justification only has to add a hair, keeping the word gaps natural
-    const parts = []; let prevS = null;
+    const secs = []; let cur = []; let prevS = null;
+    const closeSec = () => { if (cur.length) secs.push(`<div class="qsec">${cur.join(' ')}</div>`); cur = []; };
     S.ayahs.forEach((a, ai) => {
-      if (prevS !== null && a.s !== prevS) parts.push(sepHTML(a.s));
-      else if (prevS === null && a.n === 1 && a.s !== 1) parts.push(sepHTML(a.s));
+      if (prevS !== null && a.s !== prevS) { closeSec(); secs.push(sepHTML(a.s)); }
+      else if (prevS === null && a.n === 1 && a.s !== 1) secs.push(sepHTML(a.s));
       prevS = a.s;
-      a.w.forEach((w, wi) => parts.push(word(a, ai, w, wi)));
+      a.w.forEach((w, wi) => cur.push(word(a, ai, w, wi)));
       // the ayah mark belongs to its own last word: keep the two on the same line
       const mark = `<span class="num"><i></i><u>${A2(a.n)}</u></span>`;
-      const last = parts.length - 1;
-      if (last >= 0 && parts[last].startsWith('<span class="w ')) parts[last] = `<span class="wend">${parts[last]} ${mark}</span>`;
-      else parts.push(mark);
+      const last = cur.length - 1;
+      if (last >= 0 && cur[last].startsWith('<span class="w ')) cur[last] = `<span class="wend">${cur[last]} ${mark}</span>`;
+      else cur.push(mark);
     });
-    return `<div class="qflow">${parts.join(' ')}</div>`;
+    closeSec();
+    return `<div class="qflow">${secs.join('')}</div>`;
   }
   if (!hasLn) {
     return S.ayahs.map((a, ai) => `<span class="ay">${a.w.map((w, wi) => word(a, ai, w, wi)).join(' ')}<span class="num"><i></i><u>${A2(a.n)}</u></span></span>`).join(' ');
@@ -608,6 +610,40 @@ function resetKashida(q) {
     if (k.dataset.ot != null && k.firstChild && k.firstChild.nodeType === 3 && k.firstChild.textContent !== k.dataset.ot) k.firstChild.textContent = k.dataset.ot;
   });
 }
+// A section must not end on a row of one or two words: widen that section's own word gaps a little
+// so the short tail is pulled up, and only that section pays for it.
+function secLines(sec) {
+  const items = [...sec.querySelectorAll('.w, .wend')];
+  const rows = [];
+  items.forEach(el => {
+    const r = el.getBoundingClientRect();
+    const key = Math.round(r.top);
+    const last = rows[rows.length - 1];
+    if (last && Math.abs(last.top - key) <= 4) last.n++;
+    else rows.push({ top: key, n: 1 });
+  });
+  return rows;
+}
+function widowFix(q) {
+  const out = [];
+  q.querySelectorAll('.qsec').forEach(sec => {
+    sec.style.wordSpacing = '0px';
+    const em = parseFloat(getComputedStyle(sec).fontSize) || 20;
+    const cap = 0.34 * em;
+    for (let i = 0; i < 24; i++) {
+      const rows = secLines(sec);
+      if (rows.length < 2) break;
+      const tail = rows[rows.length - 1].n;
+      if (tail >= 3) break;
+      const ws = parseFloat(getComputedStyle(sec).wordSpacing) || 0;
+      if (ws >= cap) break;
+      sec.style.wordSpacing = Math.min(cap, ws + 0.02 * em).toFixed(2) + 'px';
+    }
+    const rows = secLines(sec);
+    out.push({ tail: rows.length ? rows[rows.length - 1].n : 0, rows: rows.length, ws: +(parseFloat(getComputedStyle(sec).wordSpacing) || 0).toFixed(2) });
+  });
+  return out;
+}
 function fitLines() {
   const q = document.getElementById('qt'); if (!q) return;
   resetKashida(q);
@@ -624,6 +660,15 @@ function fitLines() {
     }
     q.style.setProperty('--qfs', best.toFixed(2) + 'px');
     q.style.setProperty('--qlh', (best * LH).toFixed(2) + 'px');
+    let wid = widowFix(q);
+    // the looser gaps cost height: step the fitted size down (at most 1px) if the card overflows
+    if (q.scrollHeight > q.clientHeight + 0.5 && best - 1 >= 11) {
+      best -= 1;
+      q.style.setProperty('--qfs', best.toFixed(2) + 'px');
+      q.style.setProperty('--qlh', (best * LH).toFixed(2) + 'px');
+      wid = widowFix(q);
+    }
+    q.dataset.wid = JSON.stringify(wid);
     if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
     tjPaint();
     return;

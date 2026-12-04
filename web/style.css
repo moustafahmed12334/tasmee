@@ -447,3 +447,4 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.mushaf .qtext .qflow .w{display:inline-block}
 .scr.mushaf .qtext .qflow .qsep,.scr.mushaf .qtext .qflow .qbas{display:flex}
 .scr.mushaf .qtext .qflow .wend{display:inline-block;white-space:nowrap}
+.scr.mushaf .qtext .qflow .qsec{display:block;text-align:justify}
