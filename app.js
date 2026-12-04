@@ -240,13 +240,14 @@ function ayahHTML(marks, cursor, plain) {
   flush();
   return lines.join('');
 }
-function pageTitle() { const s = S.page ? S.page.surahs : []; return s.map(n => 'سورة ' + sname(n)).join(' · '); }
+// header strip: one surah on the page -> its name beside the juz; more than one -> the juz alone
+function pageTitle() { const s = S.page ? S.page.surahs : []; return s.length === 1 ? 'سورة ' + sname(s[0]) : ''; }
 function pageCard(mode) {
   const marks = mode === 'rec' && S.live ? S.live.marks : null;
   const cur = mode === 'rec' && S.live ? S.live.pos : -1;
   const pct = mode === 'rec' ? recPct() : 0;
   return `<div class="page">
-  <div class="page-hd"><span>الجزء ${A2(S.page ? S.page.juz : 1)}</span><button class="sn" id="sntitle" style="background:none;border:0;padding:0">${pageTitle()}</button><button class="orn" id="setg" aria-label="الإعدادات">✳</button></div>
+  <div class="page-hd"><span>الجزء ${A2(S.page ? S.page.juz : 1)}</span>${pageTitle() ? `<button class="sn" id="sntitle" style="background:none;border:0;padding:0">· ${pageTitle()}</button>` : '<span></span>'}<button class="orn" id="setg" aria-label="الإعدادات">✳</button></div>
   <div class="qtext" id="qt" style="--qfs:${S.font}px">${ayahHTML(marks, cur, mode === 'rec')}</div>
   ${mode === 'rec' ? `<div class="progline" id="pl"><span class="pg">الصفحة ${A2(S.pageNum)}</span><span class="track"><i style="width:${pct}%"></i><b style="inset-inline-start:${pct}%"></b></span><span class="pc">${A2(pct)}٪</span></div>`
     : `<div class="page-ft"><button id="pvp" aria-label="الصفحة السابقة">›</button><span class="pg">${A2(S.pageNum)}</span><button id="pvn" aria-label="الصفحة التالية">‹</button></div>`}
@@ -668,6 +669,10 @@ function fitLines() {
       q.style.setProperty('--qlh', (best * LH).toFixed(2) + 'px');
       wid = widowFix(q);
     }
+    // no dead band at the foot: give the leftover height back to the line pitch
+    const LHn = Math.max(1, Math.round(q.scrollHeight / (best * LH)));
+    const slack = q.clientHeight - q.scrollHeight;
+    if (slack > 0 && slack < best * LH * 2) q.style.setProperty('--qlh', ((best * LH) + slack / LHn).toFixed(2) + 'px');
     q.dataset.wid = JSON.stringify(wid);
     if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
     tjPaint();
