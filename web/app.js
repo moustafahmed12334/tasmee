@@ -611,6 +611,91 @@ function resetKashida(q) {
     if (k.dataset.ot != null && k.firstChild && k.firstChild.nodeType === 3 && k.firstChild.textContent !== k.dataset.ot) k.firstChild.textContent = k.dataset.ot;
   });
 }
+// ---- reflow kashida: absorb an over-wide justified gap inside the words of that line only ----
+// A line that natural wrapping leaves short gets stretched by the browser's justify, and a short
+// line ends up with its words floating. Filling that gap with kashida keeps both edges flush while
+// the space between the words stays inside the band the page is allowed.
+function lineKids(sec) { return [...sec.children].filter(e => e.classList.contains('w') || e.classList.contains('wend')); }
+function secRows(sec) {
+  const rows = [];
+  lineKids(sec).forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (!r.width) return;
+    const c = r.top + r.height / 2;
+    const last = rows[rows.length - 1];
+    if (last && Math.abs(last.c - c) < 12) { last.els.push(el); last.c = (last.c + c) / 2; }
+    else rows.push({ c, els: [el] });
+  });
+  return rows;
+}
+function kashPoints(base) {
+  const pts = [];
+  for (let p = 1; p < base.length; p++) {
+    const ch = base[p];
+    if (KMARK.test(ch) || ch === '\u0640') continue;
+    let b = p - 1;
+    while (b >= 0 && (KMARK.test(base[b]) || base[b] === '\u0640')) b--;
+    if (b >= 0 && KJOIN.has(base[b])) pts.push(p);
+  }
+  return pts;
+}
+function kashidaReflow(q) {
+  const cs = getComputedStyle(q);
+  const avail = q.clientWidth - (parseFloat(cs.paddingInlineStart) || 0) - (parseFloat(cs.paddingInlineEnd) || 0);
+  const fs = parseFloat(cs.fontSize) || 19;
+  const log = [];
+  if (!avail || avail < 40) return log;
+  const HI = 0.45 * fs, TARGET = 0.40 * fs;
+  q.querySelectorAll('.qsec').forEach((sec, si) => {
+    const rows = secRows(sec);
+    rows.forEach((row, i) => {
+      if (i === rows.length - 1) return;            // the last row of a section is not justified
+      const kids = row.els;
+      const n = kids.length - 1;
+      if (n < 1) return;
+      const wOf = () => kids.reduce((a, k) => a + k.getBoundingClientRect().width, 0);
+      let gap = (avail - wOf()) / n;
+      if (gap <= HI) return;
+      const before = +(gap / fs).toFixed(2);
+      // at most two words on the line, never the last word, never a word carrying a tajweed colour
+      const cands = [];
+      kids.forEach((k, idx) => {
+        if (idx === kids.length - 1) return;
+        const w = k.classList.contains('w') ? k : k.querySelector('.w');
+        if (!w || w.dataset.tj) return;
+        const t = w.firstChild;
+        if (!t || t.nodeType !== 3) return;
+        const base = t.textContent;
+        if (!base || base.length < 3) return;
+        const pts = kashPoints(base);
+        if (!pts.length) return;
+        cands.push({ w, t, n: pts.length });
+      });
+      if (!cands.length) { log.push({ si, i, before, after: before, words: 0, kash: 0, why: 'no plain word' }); return; }
+      cands.sort((a, b) => b.n - a.n);
+      let used = 0, kash = 0;
+      outer: for (const c of cands) {
+        if (used >= 2) break;
+        used++;
+        for (let step = 0; step < 2; step++) {
+          const base = c.t.textContent;
+          if (c.w.dataset.ot == null) c.w.dataset.ot = base;
+          const pts = kashPoints(base);
+          if (!pts.length) break;
+          const clean = pts.filter(p => base[p - 1] !== '\u0640' && base[p + 1] !== '\u0640');
+          const use = clean.length ? clean : pts;
+          const p = use[Math.floor(use.length / 2)];
+          c.t.textContent = base.slice(0, p) + '\u0640' + base.slice(p);
+          kash++;
+          gap = (avail - wOf()) / n;
+          if (gap <= TARGET) break outer;
+        }
+      }
+      log.push({ si, i, before, after: +(gap / fs).toFixed(2), words: used, kash, why: gap > HI ? (used >= 2 ? 'two-word cap' : 'join points used up') : 'fixed' });
+    });
+  });
+  return log;
+}
 // A section must not end on a row of one or two words: widen that section's own word gaps a little
 // so the short tail is pulled up, and only that section pays for it.
 function secLines(sec) {
@@ -674,6 +759,7 @@ function fitLines() {
     const slack = q.clientHeight - q.scrollHeight;
     if (slack > 0 && slack < best * LH * 2) q.style.setProperty('--qlh', ((best * LH) + slack / LHn).toFixed(2) + 'px');
     q.dataset.wid = JSON.stringify(wid);
+    q.dataset.kash = JSON.stringify(kashidaReflow(q));
     if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
     tjPaint();
     return;
