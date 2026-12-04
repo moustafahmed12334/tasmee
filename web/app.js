@@ -183,9 +183,11 @@ function ayahHTML(marks, cursor, plain) {
     const hid = !S.revealed && !m ? 'hidden-w' : '';
     const cur = cursor === g++ ? 'cur' : '';
     const tjn = m && m.tj && m.tj.length ? 'tjn' : '';
-    // tajweed colours sit on the letters that carry the rule (r8), not on the whole word
-    const inner = !plain && tjOn() && w.html ? w.html : esc(w.t);
-    return `<span class="w ${m ? m.st : ''} ${hid} ${cur} ${tjn}">${inner}</span>`;
+    // The word is rendered as ONE text run. Colouring it with inner spans would cut the run at the
+    // rule boundary, and a cut inside a joined cluster tears the word apart (the kashida in
+    // ٱلْكِتَٰبُ turns into a floating bar). The rule letters are painted over the word instead.
+    const segs = !plain && tjOn() && w.segs && w.segs.length ? ` data-tj="${esc(JSON.stringify(w.segs))}"` : '';
+    return `<span class="w ${m ? m.st : ''} ${hid} ${cur} ${tjn}"${segs}>${esc(w.t)}</span>`;
   };
   const hasLn = S.ayahs.some(a => a.w.some(w => w.ln));
   if (!hasLn) {
@@ -261,6 +263,93 @@ function barWire() {
   g('full', () => { S.full = !S.full; document.body.classList.toggle('full', S.full); repaintBar(); });
   g('pvp', () => openPage(S.pageNum - 1));
   g('pvn', () => openPage(S.pageNum + 1));
+}
+// Paint the tajweed colours on top of each word without touching its text run.
+// For every rule span we copy the whole word into an absolutely positioned twin and clip that
+// twin to the letters of the span. The underlying word is never split, so the glyphs always join.
+// Distance from a word box's top to its text baseline. A zero-height inline-block sits with its
+// bottom edge on the baseline. Same font and line-height for every word, so measure it once.
+const _baseCache = new Map();
+function baseOffset(el) {
+  const cs = getComputedStyle(el);
+  const key = cs.fontSize + '|' + cs.lineHeight + '|' + cs.fontFamily;
+  if (_baseCache.has(key)) return _baseCache.get(key);
+  const probe = document.createElement('span');
+  probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline;padding:0;margin:0;border:0';
+  el.appendChild(probe);
+  const off = probe.getBoundingClientRect().top - el.getBoundingClientRect().top;
+  probe.remove();
+  _baseCache.set(key, off);
+  return off;
+}
+// How far above the baseline a connecting stroke (kashida) reaches, in the word's own font and
+// size. Used to keep mark-only rule spans from colouring the connector under them.
+const _connCache = new Map();
+function connAscent(el) {
+  const cs = getComputedStyle(el);
+  const key = cs.fontSize + '|' + cs.fontFamily + '|' + cs.fontWeight;
+  if (_connCache.has(key)) return _connCache.get(key);
+  let v = 3;
+  try {
+    const cv = document.createElement('canvas').getContext('2d');
+    cv.font = cs.font || (cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily);
+    const m = cv.measureText('\u0640');
+    if (m.actualBoundingBoxAscent > 0) v = m.actualBoundingBoxAscent;
+  } catch (e) { /* keep the fallback */ }
+  _connCache.set(key, v);
+  return v;
+}
+function tjPaint() {
+  const q = document.getElementById('qt');
+  if (!q) return;
+  q.querySelectorAll('.tjov').forEach(e => e.remove());
+  if (!tjOn() || document.querySelector('.scr.mushaf.rec')) return;
+  const jobs = [];
+  q.querySelectorAll('.w[data-tj]').forEach(el => {
+    if (el.classList.contains('hidden-w')) return;
+    let segs; try { segs = JSON.parse(el.dataset.tj); } catch { return; }
+    if (!Array.isArray(segs) || !segs.length) return;
+    const tn = el.firstChild;
+    if (!tn || tn.nodeType !== 3) return;
+    const wr = el.getBoundingClientRect();
+    if (!wr.width) return;
+    const len = tn.textContent.length;
+    const txt = tn.textContent;
+    const MARK = /[\u064B-\u0652\u0670\u06D6-\u06ED]/;
+    segs.forEach(sg => {
+      let s0 = sg[0], e0 = sg[1]; const cls = sg[2];
+      if (typeof s0 !== 'number' || typeof e0 !== 'number' || s0 < 0 || e0 > len || s0 >= e0 || !cls) return;
+      // A rule span often starts on a kashida (the ـ in ٱلْكِتَٰبُ) or on a haraka that belongs to the
+      // letter before it. Colouring those paints a bare connector bar inside the word, which is what
+      // reads as a letter cut out of the word. Start the colour on the first real letter instead,
+      // and when the span is only marks (the superscript alef of a madd) colour the mark itself.
+      while (s0 < e0 && txt[s0] === '\u0640') s0++;
+      let k = s0; while (k < e0 && MARK.test(txt[k])) k++;
+      const marksOnly = k >= e0;
+      if (!marksOnly) s0 = k;
+      const r = document.createRange();
+      r.setStart(tn, s0); r.setEnd(tn, e0);
+      [...r.getClientRects()].forEach(rc => {
+        if (rc.width < 0.4) return;
+        // A mark-only span sits in the same column as the letters under it, so clipping the whole
+        // word to that column paints their ink too: on a kashida the connector shows up as a loose
+        // dash inside the word. Stop the colour just above the connector stroke.
+        const bottom = marksOnly
+          ? Math.max(0, wr.bottom - (wr.top + baseOffset(el) - connAscent(el) - 2))
+          : Math.max(0, wr.bottom - rc.bottom - 2);
+        jobs.push({ el, cls, text: tn.textContent, marksOnly, top: Math.max(0, rc.top - wr.top - 2), bottom,
+          left: Math.max(0, rc.left - wr.left - 0.6), right: Math.max(0, wr.right - rc.right - 0.6) });
+      });
+    });
+  });
+  jobs.forEach(j => {
+    const s = document.createElement('span');
+    s.className = 'tjov tj-' + j.cls;
+    s.setAttribute('aria-hidden', 'true');
+    s.textContent = j.text;
+    s.style.clipPath = `inset(${j.top.toFixed(2)}px ${j.right.toFixed(2)}px ${j.bottom.toFixed(2)}px ${j.left.toFixed(2)}px)`;
+    j.el.appendChild(s);
+  });
 }
 function repaintBar() { const b = document.querySelector('.bar'); if (b) { b.outerHTML = mushafBar(); barWire(); } }
 // redraw the page text and the tajweed key in place (after the تجويد switch)
@@ -410,6 +499,7 @@ function fitLines() {
   }
   // the webfont is wider than the fallback: measure again once it is really loaded
   if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
+  tjPaint();
 }
 let __fr = 0;
 addEventListener('resize', () => { clearTimeout(__fr); __fr = setTimeout(fitLines, 120); });

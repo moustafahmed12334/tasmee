@@ -47,6 +47,8 @@ button{font-family:inherit;cursor:pointer}
 .qtext{flex:1;min-height:0;overflow-y:auto;font-family:'Amiri Quran',serif;font-size:var(--qfs,30px);line-height:1.95;text-align:center;color:var(--ink);padding:4px 0 2px}
 .qtext .qline{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:nowrap}
 .qtext .qline>*{flex:none}
+.qtext .w{position:relative}
+.qtext .tjov{position:absolute;inset-block:0;inset-inline-start:0;white-space:nowrap;pointer-events:none;user-select:none;-webkit-user-select:none}
 .qtext .w{position:relative;padding:0;border-radius:6px;transition:background .15s,box-shadow .15s}
 .qtext .num{display:inline-grid;place-items:center;width:1.55em;height:1.55em;font-family:Cairo,sans-serif;font-size:.42em;font-weight:700;color:var(--gold2);border:1px solid var(--gold3);border-radius:50%;vertical-align:.18em;margin:0 .18em;background:rgba(217,185,112,.05)}
 .qtext .w.cur{background:rgba(217,185,112,.22);box-shadow:0 0 0 1px var(--line2) inset}
