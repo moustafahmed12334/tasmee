@@ -52,6 +52,9 @@ const LVLD = { 1: 'الكلمات بس: غلط أو ناقصة أو قفز، م�
 const tjFilter = (n) => { const l = LVL(); if (l === 1) return []; if (l === 3) return n; return n.filter(x => x.kind === 'letter' || x.kind === 'madd'); };
 const FS = [26, 28, 30, 32, 35];
 const MUSHAF_K = 0.693;
+// line-break mode: 'reflow' fills the card and justifies (the approved look), 'printed' keeps the
+// mushaf's own line division from line_number. Flippable with ?breaks=printed or localStorage.
+const BREAKS = (() => { try { const u = new URLSearchParams(location.search).get('breaks'); if (u === 'printed' || u === 'reflow') return u; } catch (e) {} return ls.get('breaks', 'reflow'); })();
 const ZOOM = [0.80, 0.85, 0.90, 0.95, 1.00];
 const PREV_FS = [19, 21, 23, 24, 25];
 const fsIdx = () => Math.max(0, FS.indexOf(S.font) < 0 ? 2 : FS.indexOf(S.font));
@@ -176,6 +179,9 @@ function paintModel() {
 }
 
 // ---------- view helpers ----------
+function sepHTML(sn) {
+  return `<div class="qsep"><span>سورة ${sname(sn)}</span></div>` + (sn !== 9 ? `<div class="qbas">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>` : '');
+}
 function ayahHTML(marks, cursor, plain) {
   let g = 0;
   const word = (a, ai, w, wi) => {
@@ -190,6 +196,23 @@ function ayahHTML(marks, cursor, plain) {
     return `<span class="w ${m ? m.st : ''} ${hid} ${cur} ${tjn}"${segs}>${esc(w.t)}</span>`;
   };
   const hasLn = S.ayahs.some(a => a.w.some(w => w.ln));
+  if (BREAKS !== 'printed') {
+    // natural wrapping: the browser breaks where the width runs out, so every line is naturally
+    // almost full and justification only has to add a hair, keeping the word gaps natural
+    const parts = []; let prevS = null;
+    S.ayahs.forEach((a, ai) => {
+      if (prevS !== null && a.s !== prevS) parts.push(sepHTML(a.s));
+      else if (prevS === null && a.n === 1 && a.s !== 1) parts.push(sepHTML(a.s));
+      prevS = a.s;
+      a.w.forEach((w, wi) => parts.push(word(a, ai, w, wi)));
+      // the ayah mark belongs to its own last word: keep the two on the same line
+      const mark = `<span class="num"><i></i><u>${A2(a.n)}</u></span>`;
+      const last = parts.length - 1;
+      if (last >= 0 && parts[last].startsWith('<span class="w ')) parts[last] = `<span class="wend">${parts[last]} ${mark}</span>`;
+      else parts.push(mark);
+    });
+    return `<div class="qflow">${parts.join(' ')}</div>`;
+  }
   if (!hasLn) {
     return S.ayahs.map((a, ai) => `<span class="ay">${a.w.map((w, wi) => word(a, ai, w, wi)).join(' ')}<span class="num"><i></i><u>${A2(a.n)}</u></span></span>`).join(' ');
   }
@@ -199,8 +222,7 @@ function ayahHTML(marks, cursor, plain) {
   const flush = () => { if (buf.length) { lines.push(`<div class="qline">${buf.join(' ')}</div>`); buf = []; } };
   const sep = (sn) => {
     flush();
-    lines.push(`<div class="qsep"><span>سورة ${sname(sn)}</span></div>`);
-    if (sn !== 9) lines.push(`<div class="qbas">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>`);
+    lines.push(sepHTML(sn));
   };
   S.ayahs.forEach((a, ai) => {
     if (prevS !== null && a.s !== prevS) sep(a.s);
@@ -589,6 +611,23 @@ function resetKashida(q) {
 function fitLines() {
   const q = document.getElementById('qt'); if (!q) return;
   resetKashida(q);
+  if (BREAKS !== 'printed' && q.querySelector('.qflow')) {
+    // fill the card top to bottom: the largest type whose wrapped text still fits the height
+    const recMode2 = !!document.querySelector('.scr.mushaf.rec');
+    const LH = recMode2 ? 1.62 : 1.78;
+    let lo = 11, hi = 40, best = 11;
+    for (let it = 0; it < 14; it++) {
+      const mid = (lo + hi) / 2;
+      q.style.setProperty('--qfs', mid.toFixed(2) + 'px');
+      q.style.setProperty('--qlh', (mid * LH).toFixed(2) + 'px');
+      if (q.scrollHeight <= q.clientHeight + 0.5) { best = mid; lo = mid; } else hi = mid;
+    }
+    q.style.setProperty('--qfs', best.toFixed(2) + 'px');
+    q.style.setProperty('--qlh', (best * LH).toFixed(2) + 'px');
+    if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
+    tjPaint();
+    return;
+  }
   // r8 proportion: the mushaf text sits at half the slider value (30 -> 15px), same line pitch as the mockup
   const recMode = !!document.querySelector('.scr.mushaf.rec');
   // the page is fitted to the card, so the slider is a zoom on that fitted size: 1.00 at the top
