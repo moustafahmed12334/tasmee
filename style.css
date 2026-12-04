@@ -1,5 +1,5 @@
 @font-face{font-family:'Uthmanic Hafs';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/UthmanicHafs.woff2) format('woff2');}
-@font-face{font-family:'Amiri Quran';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/AmiriQuran-400.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC,U+060C,U+061B,U+061F;}
+@font-face{font-family:'Amiri Quran';font-style:normal;font-weight:400;font-display:block;src:url(fonts/AmiriQuran-400.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC,U+060C,U+061B,U+061F;}
 @font-face{font-family:'Cairo';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/Cairo-400.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC,U+060C,U+061B,U+061F;}
 @font-face{font-family:'Cairo';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/Cairo-600.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC,U+060C,U+061B,U+061F;}
 @font-face{font-family:'Cairo';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/Cairo-700.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC,U+060C,U+061B,U+061F;}:root{
@@ -444,6 +444,9 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.mushaf .qtext .qline{column-gap:.25em}
 /* reflow mode: the browser wraps, the line is justified, word gaps stay natural */
 .scr.mushaf .qtext .qflow{width:100%;text-align:justify}
+/* the page never shows a wrong size: the ayat wait for the fit, everything else stays */
+.scr.mushaf .qtext .qsec{opacity:0;transition:opacity .12s ease}
+.scr.mushaf .qtext[data-ready="1"] .qsec{opacity:1}
 .scr.mushaf .qtext .qflow .w{display:inline-block}
 .scr.mushaf .qtext .qflow .qsep,.scr.mushaf .qtext .qflow .qbas{display:flex}
 .scr.mushaf .qtext .qflow .wend{display:inline-block;white-space:nowrap}

@@ -390,7 +390,7 @@ function repaintBar() { const b = document.querySelector('.bar'); if (b) { b.out
 function repaintPage() {
   const scr = document.querySelector('.scr.mushaf');
   const q = document.getElementById('qt');
-  if (q) { q.innerHTML = scr && scr.classList.contains('rec') && S.live ? ayahHTML(S.live.marks, S.live.pos, true) : ayahHTML(null, -1); fitLines(); }
+  if (q) { q.innerHTML = scr && scr.classList.contains('rec') && S.live ? ayahHTML(S.live.marks, S.live.pos, true) : ayahHTML(null, -1); fitOnce(); }
   const lg = document.querySelector('.legend'); const h = legendHTML();
   if (lg) { if (h) lg.outerHTML = h; else lg.remove(); }
   else if (h) { const mic = document.querySelector('.scr.mushaf .microw'); if (mic) mic.insertAdjacentHTML('beforebegin', h); }
@@ -423,7 +423,7 @@ function mushafScreen() {
   <div class="cap" id="mstat" data-quiet="1"></div>
   ${navHTML('mushaf')}
   </div>`;
-  barWire(); navWire(); paintModel(); fitLines();
+  barWire(); navWire(); paintModel(); fitOnce();
   document.getElementById('mic').onclick = () => openRec();
   document.getElementById('lvl').onclick = cycleLevel;
 }
@@ -609,6 +609,8 @@ function justifyKashida() {
 function resetKashida(q) {
   q.querySelectorAll('.w').forEach(k => {
     if (k.dataset.ot != null && k.firstChild && k.firstChild.nodeType === 3 && k.firstChild.textContent !== k.dataset.ot) k.firstChild.textContent = k.dataset.ot;
+    // a shifted colour offset must go back too, or a second fit pass shifts it again
+    if (k.dataset.otj != null) { k.dataset.tj = k.dataset.otj; delete k.dataset.otj; }
   });
 }
 // ---- reflow kashida: absorb an over-wide justified gap inside the words of that line only ----
@@ -644,9 +646,37 @@ function kashPoints(base) {
 // So kashida may go inside a word that carries a tajweed colour (the colour offsets are shifted by
 // the inserted character, so every colour stays on the letter it is on now) and into the last word
 // on the line. The elongation is spread across the words, the way a printed line is filled.
+function kashOver(q) {
+  const cs = getComputedStyle(q);
+  const avail = q.clientWidth - (parseFloat(cs.paddingInlineStart) || 0) - (parseFloat(cs.paddingInlineEnd) || 0);
+  const fs = parseFloat(cs.fontSize) || 19;
+  let over = 0;
+  q.querySelectorAll('.qsec').forEach(sec => {
+    const rows = secRows(sec);
+    rows.forEach((row, i) => {
+      if (i === rows.length - 1 || row.els.length < 2) return;
+      const W = row.els.reduce((a, k) => a + k.getBoundingClientRect().width, 0);
+      if ((avail - W) / (row.els.length - 1) > 0.45 * fs) over++;
+    });
+  });
+  return over;
+}
+// Kashida converges on the layout as it finally renders: measure, widen, re-measure, up to three passes.
+function kashidaSettle(q) {
+  const run = () => {
+    for (let pass = 0; pass < 3; pass++) {
+      tjPaint();
+      const h0 = q.scrollHeight;
+      q.dataset.kash = JSON.stringify(kashidaReflow(q, pass > 0));
+      if (!kashOver(q) && (pass > 0 || q.scrollHeight === h0)) break;
+    }
+  };
+  run();
+}
 const KASH_TJ = true;             // allow kashida in a coloured word, and in the last word on a line
 const KASH_WORDS = KASH_TJ ? 4 : 2; // words per line that may take kashida
-function kashidaReflow(q) {
+function kashidaReflow(q, keep) {
+  if (!keep) resetKashida(q);   // first pass starts from the untouched line; later passes build on it
   const cs = getComputedStyle(q);
   const avail = q.clientWidth - (parseFloat(cs.paddingInlineStart) || 0) - (parseFloat(cs.paddingInlineEnd) || 0);
   const fs = parseFloat(cs.fontSize) || 19;
@@ -689,9 +719,11 @@ function kashidaReflow(q) {
           if (c.w.dataset.ot == null) c.w.dataset.ot = base;
           const pts = kashPoints(base);
           if (!pts.length) break;
+          if ((base.match(/\u0640/g) || []).length >= 2) break;   // never more than two tatweels in a word
           const clean = pts.filter(p => base[p - 1] !== '\u0640' && base[p + 1] !== '\u0640');
           const use = clean.length ? clean : pts;
           const p = use[Math.floor(use.length / 2)];
+          if (c.w.dataset.tj && c.w.dataset.otj == null) c.w.dataset.otj = c.w.dataset.tj;
           if (c.w.dataset.tj) {
             // keep every tajweed colour on the letter it is on now: a character inserted at p shifts
             // every index at or after it
@@ -742,6 +774,41 @@ function widowFix(q) {
   });
   return out;
 }
+// The fitted size must be a pure function of the page and the viewport: one fit per render, against
+// the real face, and nothing that re-fits it afterwards. If the face never arrives, fit once
+// against the fallback and leave it, rather than fitting twice.
+function faceInPlay() {
+  // a promise that the bytes arrived is not the same as the face being laid out: compare a fixed
+  // string in the real face against a fallback and only trust the number when they differ
+  const box = document.createElement('span');
+  box.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;font-size:40px';
+  box.textContent = 'بسم الله الرحمن الرحيم';
+  document.body.appendChild(box);
+  box.style.fontFamily = '"Amiri Quran"';
+  const real = box.getBoundingClientRect().width;
+  box.style.fontFamily = 'monospace';
+  const fallback = box.getBoundingClientRect().width;
+  box.remove();
+  return { real: +real.toFixed(1), fallback: +fallback.toFixed(1), ok: Math.abs(real - fallback) > 0.5 };
+}
+function fitOnce() {
+  const q = document.getElementById('qt');
+  if (!q || q.dataset.fitted === '1') return;
+  q.dataset.fitted = '1';   // one shot: nothing fits this page again
+  const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  (async () => {
+    try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+    for (let i = 0; i < 10; i++) {
+      await frame();
+      if (faceInPlay().ok) { fitLines(); const el = document.getElementById('qt'); if (el) el.dataset.ready = '1'; return; }
+    }
+    const pr = faceInPlay();
+    const el = document.getElementById('qt');
+    if (el) { el.dataset.fontfail = JSON.stringify(pr); }
+    fitLines();               // the face never arrived: one fit on the fallback, and the page records it
+    if (el) el.dataset.ready = '1';
+  })();
+}
 function fitLines() {
   const q = document.getElementById('qt'); if (!q) return;
   resetKashida(q);
@@ -759,8 +826,10 @@ function fitLines() {
     q.style.setProperty('--qfs', best.toFixed(2) + 'px');
     q.style.setProperty('--qlh', (best * LH).toFixed(2) + 'px');
     let wid = widowFix(q);
-    // the looser gaps cost height: step the fitted size down (at most 1px) if the card overflows
-    if (q.scrollHeight > q.clientHeight + 0.5 && best - 1 >= 11) {
+    // widow control's wider gaps cost height, and the fit chose the size before it ran: step the
+    // size down until the page really fits the card, re-running widow control at each step, and
+    // keep the largest size that fits
+    for (let g = 0; g < 8 && q.scrollHeight > q.clientHeight + 0.5 && best - 1 >= 11; g++) {
       best -= 1;
       q.style.setProperty('--qfs', best.toFixed(2) + 'px');
       q.style.setProperty('--qlh', (best * LH).toFixed(2) + 'px');
@@ -771,8 +840,14 @@ function fitLines() {
     const slack = q.clientHeight - q.scrollHeight;
     if (slack > 0 && slack < best * LH * 2) q.style.setProperty('--qlh', ((best * LH) + slack / LHn).toFixed(2) + 'px');
     q.dataset.wid = JSON.stringify(wid);
-    q.dataset.kash = JSON.stringify(kashidaReflow(q));
-    if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
+    kashidaSettle(q);
+    for (let g = 0; g < 8 && q.scrollHeight > q.clientHeight + 0.5 && best - 1 >= 11; g++) {
+      best -= 1;
+      q.style.setProperty('--qfs', best.toFixed(2) + 'px');
+      q.style.setProperty('--qlh', (best * LH).toFixed(2) + 'px');
+      wid = widowFix(q);
+      kashidaSettle(q);
+    }
     tjPaint();
     return;
   }
@@ -818,8 +893,6 @@ function fitLines() {
     if (avail2 > 0) q.style.setProperty('--qlh', Math.max(fs2 * 1.25, Math.min(fs2 * 2.9, avail2 / rows2)).toFixed(2) + 'px');
   }
   justifyKashida();
-  // the webfont is wider than the fallback: measure again once it is really loaded
-  if (document.fonts && !q.dataset.fitd) { q.dataset.fitd = '1'; document.fonts.ready.then(() => { if (document.getElementById('qt')) fitLines(); }).catch(() => {}); }
   tjPaint();
 }
 let __fr = 0;
@@ -1041,7 +1114,7 @@ function recScreen() {
   </div>
   <div class="cap recnote" id="cap">${NO_MODEL && !rec ? REC_CAP : ''}</div>
   </div>`;
-  barWire(); paintModel(); paintFeed(); fitLines();
+  barWire(); paintModel(); paintFeed(); fitOnce();
   // the chevron means back: from التسميع it returns to المصحف, where the mic was tapped
   const bk = document.getElementById('fihris'); if (bk) bk.onclick = () => mushafScreen();
   document.getElementById('mic').onclick = () => { if (S.rec) stopRec(); else if (!NO_MODEL) startRec(); };
