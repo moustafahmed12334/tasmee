@@ -519,81 +519,66 @@ function kashidaText(base, pts, count) {
 }
 function justifyKashida() {
   const q = document.getElementById('qt');
-  if (!q || document.querySelector('.scr.mushaf.rec')) return;
-  const avail = q.clientWidth - (parseFloat(getComputedStyle(q).paddingInlineStart) || 0) - (parseFloat(getComputedStyle(q).paddingInlineEnd) || 0);
+  if (!q) return;
+  const cs = getComputedStyle(q);
+  const avail = q.clientWidth - (parseFloat(cs.paddingInlineStart) || 0) - (parseFloat(cs.paddingInlineEnd) || 0);
   if (!avail || avail < 40) return;
+  const fs = parseFloat(cs.fontSize) || 19;
+  const GAP_MIN = 0.25 * fs, GAP_MAX = 0.45 * fs;
   const KW = kashidaWidth(q);
   q.querySelectorAll('.qline').forEach(ln => {
     const kids = [...ln.children];
     if (kids.length < 2) return;
-    // every pass starts from the page's own text, so passes never stack kashidas
     kids.forEach(k => {
       if (k.dataset.ot == null && k.classList.contains('w') && k.firstChild && k.firstChild.nodeType === 3) k.dataset.ot = k.firstChild.textContent;
       if (k.dataset.ot != null && k.firstChild && k.firstChild.nodeType === 3 && k.firstChild.textContent !== k.dataset.ot) k.firstChild.textContent = k.dataset.ot;
     });
+    const n = kids.length - 1;
     const width = () => kids.reduce((a, k) => a + k.getBoundingClientRect().width, 0);
-    let need = avail - width();
-    if (need < KW * 0.75) return;
-    const cands = [];
-    kids.forEach((k, i) => {
-      if (!k.classList.contains('w')) return;
-      const isLast = i === kids.length - 1;
-      const t = k.firstChild;
-      if (!t || t.nodeType !== 3) return;
-      const base = t.textContent;
-      if (!base || base.length < 2) return;
-      // a join point sits before a letter, after the last mark of the letter that precedes it
-      const pts = [];
-      for (let p = 1; p < base.length; p++) {
-        const ch = base[p];
-        if (KMARK.test(ch) || ch === '\u0640') continue;
-        let b = p - 1;
-        while (b >= 0 && (KMARK.test(base[b]) || base[b] === '\u0640')) b--;
-        if (b >= 0 && KJOIN.has(base[b])) pts.push(p);
-      }
-      // the last word may stretch anywhere except its own final letter, so no line ends on a tail
-      if (isLast) { let lastLetter = base.length - 1; while (lastLetter >= 0 && KMARK.test(base[lastLetter])) lastLetter--; for (let i2 = pts.length - 1; i2 >= 0; i2--) if (pts[i2] >= lastLetter) pts.splice(i2, 1); }
-      if (pts.length) cands.push({ k, t, base, pts });
-    });
-    if (!cands.length) return;
-    const cap = cands.reduce((a, c) => a + c.pts.length, 0);
-    let count = Math.min(Math.floor(need / KW), cap);
-    if (count < 1) return;
-    const build = (n) => {
-      const per = cands.map(() => 0);
-      let left = n; let guard = 0;
-      while (left > 0 && guard++ < 400) {
-        let moved = false;
-        for (let i = 0; i < cands.length && left > 0; i++) {
-          if (per[i] < cands[i].pts.length) { per[i]++; left--; moved = true; }
+    const maxGrow = n * (GAP_MAX - GAP_MIN);
+    let free = avail - (width() + n * GAP_MIN);
+    // the word gap carries the line first; kashida is only a last resort
+    if (free > maxGrow) {
+      // at most two words on a line, at most two tatweels each, never the last word, never a word
+      // that carries a tajweed colour (a filler must not end up inside a coloured letter)
+      const cands = [];
+      kids.forEach((k, i) => {
+        if (!k.classList.contains('w') || k.dataset.tj) return;
+        if (i === kids.length - 1) return;
+        const t = k.firstChild;
+        if (!t || t.nodeType !== 3) return;
+        const base = t.textContent;
+        if (!base || base.length < 3) return;
+        const pts = [];
+        for (let p = 1; p < base.length; p++) {
+          const ch = base[p];
+          if (KMARK.test(ch) || ch === '\u0640') continue;
+          let b = p - 1;
+          while (b >= 0 && (KMARK.test(base[b]) || base[b] === '\u0640')) b--;
+          if (b >= 0 && KJOIN.has(base[b])) pts.push(p);
         }
-        if (!moved) break;
-      }
-      cands.forEach((c, i) => {
-        const chosen = per[i] ? kashidaPoints(c.base, c.pts, per[i]) : [];
-        const txt = per[i] ? kashidaText(c.base, c.pts, per[i]) : c.base;
-        if (c.t.textContent !== txt) c.t.textContent = txt;
-        // a rule span inside this word was measured against the original text: shift its offsets by
-        // the kashidas inserted before it, so the colour stays on exactly the same letters
-        if (chosen.length && c.k.dataset.tj) {
-          try {
-            const segs = JSON.parse(c.k.dataset.tj);
-            const sh = (x) => { let n = 0; for (const q of chosen) if (q < x) n++; return x + n; };
-            c.k.dataset.tj = JSON.stringify(segs.map(([a, b, cl]) => [sh(a), sh(b), cl]));
-          } catch (e) { /* leave the span as it was */ }
-        }
+        if (pts.length >= 2) cands.push({ t, base, pts });
       });
-      return width();
-    };
-    let w = build(count);
-    for (let g = 0; g < 24; g++) {
-      const d = avail - w;
-      if (Math.abs(d) <= KW * 0.5) break;
-      if (d < 0) { if (count <= 0) break; count = Math.max(0, count - Math.max(1, Math.ceil((-d) / KW))); w = build(count); }
-      else { if (count >= cap) break; count = Math.min(cap, count + Math.max(1, Math.ceil(d / KW))); w = build(count); }
+      cands.sort((a, b) => b.pts.length - a.pts.length);
+      let left = Math.min(4, Math.ceil((free - maxGrow) / KW));
+      for (const c of cands) {
+        if (left <= 0) break;
+        if (cands.indexOf(c) >= 2) break;
+        const take = Math.min(2, left, c.pts.length);
+        c.t.textContent = kashidaText(c.base, c.pts, take);
+        left -= take;
+      }
+      free = avail - (width() + n * GAP_MIN);
     }
-    // never let a line run past the card
-    while (w > avail + 0.3 && count > 0) { count--; w = build(count); }
+    if (free < 0) { ln.style.justifyContent = 'flex-start'; ln.style.columnGap = '0px'; return; }
+    if (free <= maxGrow) {
+      ln.style.justifyContent = 'space-between';
+      ln.style.columnGap = GAP_MIN.toFixed(2) + 'px';
+    } else {
+      // still short: keep the gaps at their widest and let the line end a little early
+      ln.style.justifyContent = 'flex-start';
+      ln.style.columnGap = GAP_MAX.toFixed(2) + 'px';
+    }
   });
 }
 function resetKashida(q) {
