@@ -225,7 +225,7 @@ body:has(.scr.mushaf) .scr.mushaf .nav{margin-top:auto}
 .scr.mushaf .page-ft{height:22px;padding:0;gap:24px;font-size:12px;border-top:0}
 .scr.mushaf .page-ft button{font-size:16px;padding:0 4px}
 .scr.mushaf .page-ft .pg{min-width:22px;font-size:12px}
-.scr.mushaf .legend{margin-top:5px;height:25px;flex:none;padding:0 9px;gap:0;font-size:8.5px;border-radius:12px;align-items:center;justify-content:space-between}
+.scr.mushaf .legend{margin-top:5px;height:25px;flex:none;padding:0 9px;gap:0;font-size:8.5px;border-radius:0;background:none;border:0;align-items:center;justify-content:space-between}
 .scr.mushaf .legend i{width:4px;height:4px}
 .scr.mushaf .legend span{gap:3px}
 .scr.mushaf .legend span+span{border-inline-start:1px solid rgba(255,255,255,.10);padding-inline-start:6px}
