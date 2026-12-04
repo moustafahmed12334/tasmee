@@ -639,6 +639,13 @@ function kashPoints(base) {
   }
   return pts;
 }
+// A line that natural wrapping leaves short must not ship with its words floating: a ragged line
+// dents the block against two flush neighbours, and wide gaps are the defect the sheikh reported.
+// So kashida may go inside a word that carries a tajweed colour (the colour offsets are shifted by
+// the inserted character, so every colour stays on the letter it is on now) and into the last word
+// on the line. The elongation is spread across the words, the way a printed line is filled.
+const KASH_TJ = true;             // allow kashida in a coloured word, and in the last word on a line
+const KASH_WORDS = KASH_TJ ? 4 : 2; // words per line that may take kashida
 function kashidaReflow(q) {
   const cs = getComputedStyle(q);
   const avail = q.clientWidth - (parseFloat(cs.paddingInlineStart) || 0) - (parseFloat(cs.paddingInlineEnd) || 0);
@@ -660,9 +667,9 @@ function kashidaReflow(q) {
       // at most two words on the line, never the last word, never a word carrying a tajweed colour
       const cands = [];
       kids.forEach((k, idx) => {
-        if (idx === kids.length - 1) return;
+        if (idx === kids.length - 1 && !KASH_TJ) return;
         const w = k.classList.contains('w') ? k : k.querySelector('.w');
-        if (!w || w.dataset.tj) return;
+        if (!w || (w.dataset.tj && !KASH_TJ)) return;
         const t = w.firstChild;
         if (!t || t.nodeType !== 3) return;
         const base = t.textContent;
@@ -675,7 +682,7 @@ function kashidaReflow(q) {
       cands.sort((a, b) => b.n - a.n);
       let used = 0, kash = 0;
       outer: for (const c of cands) {
-        if (used >= 2) break;
+        if (used >= KASH_WORDS) break;
         used++;
         for (let step = 0; step < 2; step++) {
           const base = c.t.textContent;
@@ -685,6 +692,11 @@ function kashidaReflow(q) {
           const clean = pts.filter(p => base[p - 1] !== '\u0640' && base[p + 1] !== '\u0640');
           const use = clean.length ? clean : pts;
           const p = use[Math.floor(use.length / 2)];
+          if (c.w.dataset.tj) {
+            // keep every tajweed colour on the letter it is on now: a character inserted at p shifts
+            // every index at or after it
+            try { const segs = JSON.parse(c.w.dataset.tj); c.w.dataset.tj = JSON.stringify(segs.map(sg => [sg[0] >= p ? sg[0] + 1 : sg[0], sg[1] > p ? sg[1] + 1 : sg[1], sg[2]])); } catch (e) {}
+          }
           c.t.textContent = base.slice(0, p) + '\u0640' + base.slice(p);
           kash++;
           gap = (avail - wOf()) / n;
